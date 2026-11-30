@@ -1,0 +1,225 @@
+{
+  "users": [
+    {
+      "id": "usr_g_1795896579122_x0u1p",
+      "googleId": "google_test_123",
+      "name": "Akash Tester",
+      "email": "akash@gmail.com",
+      "avatar": "https://lh3.googleusercontent.com/a/default-user",
+      "provider": "google",
+      "createdAt": "2026-11-28T20:09:39.122Z",
+      "lastLogin": "2026-11-28T20:09:39.122Z"
+    },
+    {
+      "id": "usr_g_1795896782573_0k4yj",
+      "googleId": "google_1795896782402_bmlg",
+      "name": "Engineer",
+      "email": "engineer@google.com",
+      "avatar": "https://api.dicebear.com/7.x/bottts/svg?seed=engineer",
+      "provider": "google",
+      "createdAt": "2026-11-28T20:13:02.573Z",
+      "lastLogin": "2026-11-28T20:13:02.573Z"
+    }
+  ],
+  "sessions": [
+    {
+      "token": "sess_1795896579133_8qoqdbzw0x_qrx3auiprb",
+      "userId": "usr_g_1795896579122_x0u1p",
+      "expiresAt": "2026-12-28T20:09:39.133Z"
+    }
+  ],
+  "progress": {
+    "usr_g_1795896782573_0k4yj": {
+      "selectedLanguage": "python",
+      "languages": {
+        "python": {
+          "currentLevel": 1,
+          "maxUnlockedLevel": 1,
+          "totalXP": 0,
+          "coins": 0,
+          "streak": 0,
+          "bestStreak": 0,
+          "hintsUsed": 0,
+          "completedLevels": []
+        },
+        "javascript": {
+          "currentLevel": 1,
+          "maxUnlockedLevel": 1,
+          "totalXP": 0,
+          "coins": 0,
+          "streak": 0,
+          "bestStreak": 0,
+          "hintsUsed": 0,
+          "completedLevels": []
+        },
+        "typescript": {
+          "currentLevel": 1,
+          "maxUnlockedLevel": 1,
+          "totalXP": 0,
+          "coins": 0,
+          "streak": 0,
+          "bestStreak": 0,
+          "hintsUsed": 0,
+          "completedLevels": []
+        },
+        "java": {
+          "currentLevel": 1,
+          "maxUnlockedLevel": 1,
+          "totalXP": 0,
+          "coins": 0,
+          "streak": 0,
+          "bestStreak": 0,
+          "hintsUsed": 0,
+          "completedLevels": []
+        },
+        "cpp": {
+          "currentLevel": 1,
+          "maxUnlockedLevel": 1,
+          "totalXP": 0,
+          "coins": 0,
+          "streak": 0,
+          "bestStreak": 0,
+          "hintsUsed": 0,
+          "completedLevels": []
+        },
+        "rust": {
+          "currentLevel": 1,
+          "maxUnlockedLevel": 1,
+          "totalXP": 0,
+          "coins": 0,
+          "streak": 0,
+          "bestStreak": 0,
+          "hintsUsed": 0,
+          "completedLevels": []
+        },
+        "go": {
+          "currentLevel": 1,
+          "maxUnlockedLevel": 1,
+          "totalXP": 0,
+          "coins": 0,
+          "streak": 0,
+          "bestStreak": 0,
+          "hintsUsed": 0,
+          "completedLevels": []
+        },
+        "sql": {
+          "currentLevel": 1,
+          "maxUnlockedLevel": 1,
+          "totalXP": 0,
+          "coins": 0,
+          "streak": 0,
+          "bestStreak": 0,
+          "hintsUsed": 0,
+          "completedLevels": []
+        }
+      },
+      "soundEnabled": true,
+      "totalXP": 0,
+      "coins": 0,
+      "globalStreak": 0,
+      "lastPlayedDate": "",
+      "dailyChallengeCompleted": false,
+      "dailyChallengeDate": "",
+      "achievements": [],
+      "userId": "usr_g_1795896782573_0k4yj"
+    },
+    "guest_anonymous": {
+      "selectedLanguage": "python",
+      "languages": {
+        "python": {
+          "currentLevel": 2,
+          "maxUnlockedLevel": 4,
+          "totalXP": 363,
+          "coins": 75,
+          "streak": 2,
+          "bestStreak": 2,
+          "hintsUsed": 3,
+          "completedLevels": [
+            1,
+            2,
+            3
+          ]
+        },
+        "javascript": {
+          "currentLevel": 1,
+          "maxUnlockedLevel": 1,
+          "totalXP": 0,
+          "coins": 0,
+          "streak": 0,
+          "bestStreak": 0,
+          "hintsUsed": 0,
+          "completedLevels": []
+        },
+        "typescript": {
+          "currentLevel": 1,
+          "maxUnlockedLevel": 1,
+          "totalXP": 0,
+          "coins": 0,
+          "streak": 0,
+          "bestStreak": 0,
+          "hintsUsed": 0,
+          "completedLevels": []
+        },
+        "java": {
+          "currentLevel": 1,
+          "maxUnlockedLevel": 1,
+          "totalXP": 0,
+          "coins": 0,
+          "streak": 0,
+          "bestStreak": 0,
+          "hintsUsed": 0,
+          "completedLevels": []
+        },
+        "cpp": {
+          "currentLevel": 1,
+          "maxUnlockedLevel": 1,
+          "totalXP": 0,
+          "coins": 0,
+          "streak": 0,
+          "bestStreak": 0,
+          "hintsUsed": 0,
+          "completedLevels": []
+        },
+        "rust": {
+          "currentLevel": 1,
+          "maxUnlockedLevel": 1,
+          "totalXP": 0,
+          "coins": 0,
+          "streak": 0,
+          "bestStreak": 0,
+          "hintsUsed": 0,
+          "completedLevels": []
+        },
+        "go": {
+          "currentLevel": 1,
+          "maxUnlockedLevel": 1,
+          "totalXP": 0,
+          "coins": 0,
+          "streak": 0,
+          "bestStreak": 0,
+          "hintsUsed": 0,
+          "completedLevels": []
+        },
+        "sql": {
+          "currentLevel": 1,
+          "maxUnlockedLevel": 1,
+          "totalXP": 0,
+          "coins": 0,
+          "streak": 0,
+          "bestStreak": 0,
+          "hintsUsed": 0,
+          "completedLevels": []
+        }
+      },
+      "soundEnabled": true,
+      "totalXP": 363,
+      "coins": 75,
+      "globalStreak": 1,
+      "lastPlayedDate": "",
+      "dailyChallengeCompleted": false,
+      "dailyChallengeDate": "",
+      "achievements": [],
+      "userId": "guest_anonymous"
+    }
+  }
+}
