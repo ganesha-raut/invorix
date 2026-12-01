@@ -175,7 +175,11 @@ export default function GoogleLoginButton({
     setAuthError('');
 
     if (isSupabaseConfigured()) {
-      const res = await signInWithGoogleSupabase();
+      const nextPath =
+        typeof window !== 'undefined'
+          ? `${window.location.pathname}${window.location.search}`
+          : '/dashboard';
+      const res = await signInWithGoogleSupabase(nextPath);
       if (!res.error) return;
     }
 

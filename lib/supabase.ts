@@ -22,7 +22,13 @@ let supabaseInstance: SupabaseClient | null = null;
 export function getSupabase(): SupabaseClient | null {
   if (!isSupabaseConfigured()) return null;
   if (!supabaseInstance) {
-    supabaseInstance = createClient(supabaseUrl, supabaseAnonKey);
+    supabaseInstance = createClient(supabaseUrl, supabaseAnonKey, {
+      auth: {
+        persistSession: true,
+        detectSessionInUrl: true,
+        flowType: 'pkce',
+      },
+    });
   }
   return supabaseInstance;
 }
@@ -30,14 +36,15 @@ export function getSupabase(): SupabaseClient | null {
 /**
  * Sign in using Supabase Native Google OAuth
  */
-export async function signInWithGoogleSupabase(): Promise<{ error?: any; url?: string }> {
+export async function signInWithGoogleSupabase(nextPath = '/dashboard'): Promise<{ error?: any; url?: string }> {
   const supabase = getSupabase();
   if (!supabase) {
     return { error: 'Supabase is not configured yet. Please set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY in .env.local.' };
   }
 
+  const safeNext = nextPath.startsWith('/') && !nextPath.startsWith('//') ? nextPath : '/dashboard';
   const redirectUrl = typeof window !== 'undefined'
-    ? `${window.location.origin}/auth/callback`
+    ? `${window.location.origin}/auth/callback?next=${encodeURIComponent(safeNext)}`
     : 'http://localhost:3000/auth/callback';
 
   const { data, error } = await supabase.auth.signInWithOAuth({
