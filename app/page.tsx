@@ -14,6 +14,8 @@ import { getLanguageIcon, getLanguageName } from '@/lib/game-engine';
 import Logo from '@/components/Logo';
 import Footer from '@/components/Footer';
 import AdSlot from '@/components/AdSlot';
+import ThemeToggle from '@/components/ThemeToggle';
+import GoogleLoginButton from '@/components/GoogleLoginButton';
 
 export default function HomePage() {
   const [selectedTrack, setSelectedTrack] = useState<DomainTrack>('dsa');
@@ -37,7 +39,7 @@ export default function HomePage() {
         <div className="max-w-7xl mx-auto w-full flex items-center justify-between">
           <Logo size="md" showTagline={true} />
 
-          <div className="flex items-center gap-4 text-xs font-mono">
+          <div className="flex items-center gap-2.5 sm:gap-4 text-xs font-mono">
             <Link href="/ai-guide" className="hidden md:flex items-center gap-1.5 text-cyan-400 hover:text-cyan-300 transition-colors">
               <Brain size={14} />
               <span>AI Guide</span>
@@ -45,10 +47,12 @@ export default function HomePage() {
             <Link href="/dashboard" className="text-gray-400 hover:text-white transition-colors">
               Dashboard
             </Link>
+            <ThemeToggle />
+            <GoogleLoginButton compact={true} ctaLabel="Save Levels" />
 
             <Link
               href={`/game?track=${selectedTrack}&lang=${selectedLang}`}
-              className="bg-gradient-to-r from-cyan-600 to-purple-600 hover:from-cyan-500 hover:to-purple-500 text-white px-4 py-2 rounded-xl font-bold font-mono text-xs transition-all shadow-md active:scale-95"
+              className="hidden sm:inline-flex bg-gradient-to-r from-cyan-600 to-purple-600 hover:from-cyan-500 hover:to-purple-500 text-white px-3.5 sm:px-4 py-2 rounded-xl font-bold font-mono text-xs transition-all shadow-md active:scale-95"
             >
               Enter Arena
             </Link>
@@ -85,11 +89,11 @@ export default function HomePage() {
 
             <div className="inline-flex items-center gap-2 bg-gradient-to-r from-purple-950/60 to-cyan-950/60 border border-cyan-500/30 rounded-full px-4 py-1.5 mb-5 text-xs font-mono text-cyan-300 shadow-sm">
               <Sparkles size={14} className="text-cyan-400" />
-              <span>LeetCode-Style Algorithmic & AI Verification Arena</span>
+              <span>Think Beyond Code. Verify Every Logic.</span>
             </div>
 
             <h1 className="text-4xl sm:text-6xl md:text-7xl font-black mb-4 tracking-tight">
-              Master <span className="gradient-text">Pure Human Logic</span>
+              Think Beyond Code. <span className="gradient-text">Verify Every Logic.</span>
             </h1>
 
             <p className="text-base sm:text-lg text-gray-300 font-semibold mb-3 max-w-2xl mx-auto">

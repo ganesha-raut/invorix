@@ -1,7 +1,7 @@
 'use client';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { PenTool, X, Trash2, Plus, Sparkles, CheckSquare } from 'lucide-react';
+import { PenTool, X, Trash2, Plus, Sparkles } from 'lucide-react';
 
 interface TraceRow {
   step: number;
@@ -11,16 +11,71 @@ interface TraceRow {
   notes: string;
 }
 
-export default function NotebookScratchpad({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
+interface NotebookScratchpadProps {
+  isOpen: boolean;
+  onClose: () => void;
+  challengeId?: string;
+  challengeTitle?: string;
+}
+
+const DEFAULT_ROWS: TraceRow[] = [{ step: 1, pointerL: '', pointerR: '', state: '', notes: '' }];
+
+export default function NotebookScratchpad({
+  isOpen,
+  onClose,
+  challengeId = 'default',
+  challengeTitle = 'Current Challenge',
+}: NotebookScratchpadProps) {
+  const storageKey = `invarix_scratchpad_${challengeId}`;
   const [activeTab, setActiveTab] = useState<'table' | 'notes'>('table');
-  const [rows, setRows] = useState<TraceRow[]>([
-    { step: 1, pointerL: '0 (nums[0]=2)', pointerR: '4 (nums[4]=25)', state: 'sum = 27', notes: '27 > target, decrement R' },
-    { step: 2, pointerL: '0 (nums[0]=2)', pointerR: '3 (nums[3]=16)', state: 'sum = 18', notes: '18 > target, decrement R' },
-    { step: 3, pointerL: '1 (nums[1]=6)', pointerR: '3 (nums[3]=16)', state: 'sum = 22', notes: 'Match found on paper!' },
-  ]);
+  const [rows, setRows] = useState<TraceRow[]>(DEFAULT_ROWS);
   const [freeNotes, setFreeNotes] = useState<string>(
-    `# My Logic Journey Notes (Paper & Pen Mental Model)\n- Invariant: Array is sorted monotonically.\n- If sum < target: increment Left pointer.\n- If sum > target: decrement Right pointer.\n- Verified Edge Case: Empty or 1-element arrays return -1.`
+    `# Logic Dry-Run Notes — ${challengeTitle}\n- Loop Invariant:\n- Base / Edge Cases:\n- Time & Space Complexity:`
   );
+
+  // Load persisted scratchpad per challenge
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      const saved = localStorage.getItem(storageKey);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed.rows) && parsed.rows.length > 0) {
+          setRows(parsed.rows);
+        } else {
+          setRows(DEFAULT_ROWS);
+        }
+        if (typeof parsed.freeNotes === 'string') {
+          setFreeNotes(parsed.freeNotes);
+        }
+      } else {
+        setRows(DEFAULT_ROWS);
+        setFreeNotes(
+          `# Logic Dry-Run Notes — ${challengeTitle}\n- Loop Invariant:\n- Base / Edge Cases:\n- Time & Space Complexity:`
+        );
+      }
+    } catch {
+      setRows(DEFAULT_ROWS);
+    }
+  }, [storageKey, challengeTitle]);
+
+  // Save changes automatically
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      localStorage.setItem(storageKey, JSON.stringify({ rows, freeNotes }));
+    } catch {}
+  }, [storageKey, rows, freeNotes]);
+
+  // Escape key closes modal
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isOpen, onClose]);
 
   const addRow = () => {
     setRows([
@@ -49,14 +104,18 @@ export default function NotebookScratchpad({ isOpen, onClose }: { isOpen: boolea
 
   return (
     <AnimatePresence>
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-sm">
+      <div
+        className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-sm"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Interactive Notebook Scratchpad"
+      >
         <motion.div
-          initial={{ opacity: 0, scale: 0.95 }}
+          initial={{ opacity: 0, scale: 0.96 }}
           animate={{ opacity: 1, scale: 1 }}
-          exit={{ opacity: 0, scale: 0.95 }}
+          exit={{ opacity: 0, scale: 0.96 }}
           className="bg-[#081220] border border-amber-500/40 rounded-3xl w-full max-w-3xl shadow-2xl overflow-hidden flex flex-col max-h-[85vh]"
         >
-          {/* Header */}
           <div className="bg-gradient-to-r from-amber-950/60 via-purple-950/50 to-cyan-950/60 p-4 border-b border-amber-500/30 flex items-center justify-between">
             <div className="flex items-center gap-2.5">
               <div className="w-8 h-8 rounded-xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-amber-400">
@@ -64,26 +123,26 @@ export default function NotebookScratchpad({ isOpen, onClose }: { isOpen: boolea
               </div>
               <div>
                 <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                  <span>Interactive Notebook & Pen Scratchpad</span>
+                  <span>Interactive Logic Scratchpad</span>
                   <span className="text-[10px] bg-amber-500/20 text-amber-300 px-2 py-0.5 rounded-full font-mono border border-amber-500/30">
-                    Human Logic Journey
+                    Auto-Saved
                   </span>
                 </h3>
                 <p className="text-[11px] text-gray-400">
-                  Trace loop invariants, pointer transitions, and dry-run state line-by-line.
+                  Trace loop invariants, variable changes, and boundary dry-runs for {challengeTitle}.
                 </p>
               </div>
             </div>
 
             <button
               onClick={onClose}
+              aria-label="Close scratchpad"
               className="p-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-gray-800 transition-colors"
             >
               <X size={18} />
             </button>
           </div>
 
-          {/* Sub Navigation */}
           <div className="flex items-center justify-between px-4 py-2 bg-[#050a14] border-b border-gray-800 text-xs font-mono">
             <div className="flex items-center gap-2">
               <button
@@ -100,7 +159,7 @@ export default function NotebookScratchpad({ isOpen, onClose }: { isOpen: boolea
                   activeTab === 'notes' ? 'bg-amber-500 text-black' : 'text-gray-400 hover:text-white'
                 }`}
               >
-                Freehand Markdown Notes
+                Markdown Notes
               </button>
             </div>
 
@@ -116,6 +175,7 @@ export default function NotebookScratchpad({ isOpen, onClose }: { isOpen: boolea
                 <button
                   onClick={clearRows}
                   className="text-gray-500 hover:text-red-400 p-1 transition-colors"
+                  aria-label="Clear trace table"
                   title="Clear Table"
                 >
                   <Trash2 size={14} />
@@ -124,7 +184,6 @@ export default function NotebookScratchpad({ isOpen, onClose }: { isOpen: boolea
             )}
           </div>
 
-          {/* Body Content */}
           <div className="p-4 overflow-y-auto flex-1 font-mono text-xs">
             {activeTab === 'table' ? (
               <div className="overflow-x-auto">
@@ -132,10 +191,10 @@ export default function NotebookScratchpad({ isOpen, onClose }: { isOpen: boolea
                   <thead>
                     <tr className="border-b border-gray-800 text-gray-400 text-[11px]">
                       <th className="py-2 px-2 w-12">Step</th>
-                      <th className="py-2 px-2 w-32">Left / Ptr 1</th>
-                      <th className="py-2 px-2 w-32">Right / Ptr 2</th>
-                      <th className="py-2 px-2 w-36">Current State / Sum</th>
-                      <th className="py-2 px-2">Dry-Run Notes & Decision</th>
+                      <th className="py-2 px-2 w-32">Pointer 1 / Low</th>
+                      <th className="py-2 px-2 w-32">Pointer 2 / High</th>
+                      <th className="py-2 px-2 w-36">Current State</th>
+                      <th className="py-2 px-2">Transition / Invariant Check</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -188,16 +247,16 @@ export default function NotebookScratchpad({ isOpen, onClose }: { isOpen: boolea
                 value={freeNotes}
                 onChange={(e) => setFreeNotes(e.target.value)}
                 rows={12}
+                aria-label="Freehand markdown notes"
                 className="w-full bg-[#030712] border border-gray-800 rounded-xl p-3 text-gray-200 focus:outline-none focus:border-amber-400 resize-none leading-relaxed font-mono"
               />
             )}
           </div>
 
-          {/* Footer Advice */}
           <div className="bg-[#050a14] p-3 border-t border-gray-800 flex items-center justify-between text-[11px] text-gray-400 font-sans">
             <span className="flex items-center gap-1.5 text-amber-300">
               <Sparkles size={13} />
-              <span>Tip: Tracing on paper prevents 90% of off-by-one and boundary bugs.</span>
+              <span>Tip: Tracing variables manually prevents 90% of off-by-one boundary defects.</span>
             </span>
             <button
               onClick={onClose}

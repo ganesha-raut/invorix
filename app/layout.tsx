@@ -1,16 +1,16 @@
 import type { Metadata } from 'next';
 import './globals.css';
 
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://invarix.dev';
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://invorix.vercel.app';
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: {
-    default: 'INVARIX – Algorithmic Invariants & AI Code Verification Arena',
+    default: 'INVARIX – Think Beyond Code. Verify Every Logic.',
     template: '%s | INVARIX',
   },
   description:
-    'Master pure human logic, visual pointer simulation, AI hallucination audits, and high-scale system design cloud cost optimization across 8 languages.',
+    'Think Beyond Code. Verify Every Logic. Master algorithmic invariants, interactive code execution tracing, AI defect auditing, and cloud architecture optimization.',
   keywords: [
     'INVARIX',
     'algorithmic invariants',

@@ -1,27 +1,156 @@
 'use client';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  Bug, Zap, Flame, ShieldAlert, Sparkles, CheckCircle2,
-  XCircle, Copy, Check, RotateCcw, AlertTriangle, ArrowRight,
-  Terminal, Bot, Skull, Swords, Search, Eye, HelpCircle,
-  Lightbulb, Compass, Lock, Code2
+  Bug,
+  Flame,
+  ShieldAlert,
+  Sparkles,
+  CheckCircle2,
+  XCircle,
+  Copy,
+  Check,
+  RotateCcw,
+  AlertTriangle,
+  ArrowRight,
+  Bot,
+  Skull,
+  Swords,
+  Lock,
+  Search,
+  Code2,
 } from 'lucide-react';
-import { AiBugHunter, AttackScenario } from '@/types/game';
+import { AiBugHunter, AttackScenario, TestCase } from '@/types/game';
 
 interface BreakTheAiHunterProps {
   aiBugHunter: AiBugHunter;
+  solutionCode?: string;
+  additionalTestCases?: TestCase[];
+  challengeId?: string;
+  alreadyAudited?: boolean;
   onLoadCodeToFix?: () => void;
   onAiDefeated?: (xpReward: number) => void;
 }
 
+function evaluateCustomKillerInput(rawInput: string, hunter: AiBugHunter): boolean {
+  const input = rawInput.trim().toLowerCase();
+  if (!input) return false;
+
+  const cat = hunter.bugCategory.toLowerCase();
+
+  if (cat.includes('mutable default')) {
+    return (
+      input.includes('register_session') ||
+      input.includes('twice') ||
+      input.includes('2 call') ||
+      input.includes('multiple') ||
+      input.includes('consecutive') ||
+      input.includes('user_2') ||
+      input.includes('without')
+    );
+  }
+
+  if (cat.includes('late binding') || cat.includes('closure')) {
+    return (
+      input.includes('[0]') ||
+      input.includes('[1]') ||
+      input.includes('funcs') ||
+      input.includes('create_multipliers') ||
+      input.includes('i=0') ||
+      input.includes('loop')
+    );
+  }
+
+  if (cat.includes('identity') || cat.includes('equality')) {
+    const nums = input.match(/\d+/g)?.map(Number) || [];
+    return (
+      nums.some((n) => n >= 257 || n < -5) ||
+      input.includes('257') ||
+      input.includes('1000') ||
+      input.includes('heap')
+    );
+  }
+
+  if (cat.includes('coercion') || cat.includes('concatenation')) {
+    return (
+      input.includes('"') ||
+      input.includes("'") ||
+      input.includes('string') ||
+      input.includes('rawinput') ||
+      input.includes('105')
+    );
+  }
+
+  if (cat.includes('sql') || cat.includes('three-valued') || cat.includes('null')) {
+    return (
+      input.includes('null') ||
+      input.includes('unknown') ||
+      input.includes('unverified') ||
+      input.includes('is null')
+    );
+  }
+
+  if (cat.includes('zerodivision') || cat.includes('zero denominator')) {
+    return (
+      input.includes('[0') ||
+      input.includes('[]') ||
+      input.includes('0, 0') ||
+      input.includes('0,0') ||
+      input.includes('negative') ||
+      input.includes('empty') ||
+      input.includes('zero')
+    );
+  }
+
+  if (cat.includes('race condition') || cat.includes('synchronization')) {
+    return (
+      input.includes('concurrent') ||
+      input.includes('thread') ||
+      input.includes('parallel') ||
+      input.includes('async') ||
+      input.includes('race') ||
+      input.includes('clock') ||
+      input.includes('skew') ||
+      input.includes('100')
+    );
+  }
+
+  if (cat.includes('missing unmatched') || cat.includes('none')) {
+    return (
+      input.includes('[]') ||
+      input.includes('999') ||
+      input.includes('empty') ||
+      input.includes('no pair') ||
+      input.includes('not found') ||
+      input.includes('[5]') ||
+      input.includes('single')
+    );
+  }
+
+  // Match against any pre-defined deadly scenario input substring
+  if (hunter.attackScenarios) {
+    return hunter.attackScenarios.some(
+      (sc) => sc.breaksAi && input.includes(sc.input.toLowerCase().slice(0, 10))
+    );
+  }
+
+  return false;
+}
+
 export default function BreakTheAiHunter({
   aiBugHunter,
+  solutionCode,
+  additionalTestCases = [],
+  challengeId,
+  alreadyAudited = false,
   onLoadCodeToFix,
   onAiDefeated,
 }: BreakTheAiHunterProps) {
+  const [selectedHypothesis, setSelectedHypothesis] = useState<number | null>(null);
+  const [hypothesisResult, setHypothesisResult] = useState<'correct' | 'wrong' | null>(null);
+
   const [selectedScenario, setSelectedScenario] = useState<AttackScenario | null>(
-    aiBugHunter.attackScenarios?.[1] || aiBugHunter.attackScenarios?.[0] || null
+    aiBugHunter.attackScenarios?.[0] || null
   );
   const [customInput, setCustomInput] = useState<string>('');
   const [isAttacking, setIsAttacking] = useState<boolean>(false);
@@ -31,15 +160,35 @@ export default function BreakTheAiHunter({
     output: string;
     reason: string;
   } | null>(null);
-  const [aiHp, setAiHp] = useState<number>(100);
+
+  const [aiHp, setAiHp] = useState<number>(alreadyAudited ? 0 : 100);
   const [copiedCode, setCopiedCode] = useState<boolean>(false);
-  const [hasWon, setHasWon] = useState<boolean>(false);
-  const [activeRadarStep, setActiveRadarStep] = useState<number>(1);
+  const [hasWon, setHasWon] = useState<boolean>(alreadyAudited);
+
+  useEffect(() => {
+    setSelectedHypothesis(null);
+    setHypothesisResult(null);
+    setSelectedScenario(aiBugHunter.attackScenarios?.[0] || null);
+    setCustomInput('');
+    setAttackResult(null);
+    setAiHp(alreadyAudited ? 0 : 100);
+    setHasWon(alreadyAudited);
+  }, [challengeId, aiBugHunter, alreadyAudited]);
 
   const handleCopyCode = () => {
     navigator.clipboard.writeText(aiBugHunter.buggyCode);
     setCopiedCode(true);
     setTimeout(() => setCopiedCode(false), 1800);
+  };
+
+  const handleCheckHypothesis = () => {
+    if (selectedHypothesis === null) return;
+    const correctIdx = aiBugHunter.correctOptionIndex ?? 0;
+    if (selectedHypothesis === correctIdx) {
+      setHypothesisResult('correct');
+    } else {
+      setHypothesisResult('wrong');
+    }
   };
 
   const handleLaunchAttack = (scenario?: AttackScenario) => {
@@ -72,31 +221,31 @@ export default function BreakTheAiHunter({
           });
         }
       } else {
-        // Custom input test
-        const isKillerMatch = customInput.trim().length > 3;
+        const isKillerMatch = evaluateCustomKillerInput(customInput, aiBugHunter);
         if (isKillerMatch) {
           setAiHp(0);
           setHasWon(true);
           setAttackResult({
             success: true,
             broken: true,
-            output: `CRITICAL EXCEPTION: Invariant broken by custom input: "${customInput}"`,
+            output: `CRITICAL EXCEPTION TRIGGERED by input: "${customInput.trim()}"`,
             reason: aiBugHunter.bugExplanation,
           });
           if (onAiDefeated && !hasWon) {
             onAiDefeated(150);
           }
         } else {
-          setAiHp(75);
+          setAiHp((prev) => Math.max(50, prev));
           setAttackResult({
             success: false,
             broken: false,
-            output: 'AI processed input without error.',
-            reason: 'This custom input did not trigger the specific blind spot. Try targeting edge boundaries!',
+            output: 'AI handled this input without triggering an invariant failure.',
+            reason:
+              'This test vector did not hit the AI’s blind spot. Inspect null/empty values, consecutive calls, concurrency, or boundary limits.',
           });
         }
       }
-    }, 700);
+    }, 500);
   };
 
   const handleResetBattle = () => {
@@ -104,88 +253,91 @@ export default function BreakTheAiHunter({
     setHasWon(false);
     setAttackResult(null);
     setCustomInput('');
+    setSelectedHypothesis(null);
+    setHypothesisResult(null);
   };
 
   return (
     <div className="space-y-4 font-sans text-xs sm:text-sm">
-      {/* ========================================================= */}
-      {/* 1. AI OPPONENT STATUS CARD */}
-      {/* ========================================================= */}
-      <div className={`p-4 rounded-2xl border transition-all duration-300 ${
-        hasWon
-          ? 'bg-gradient-to-br from-rose-950/40 via-red-950/30 to-[#0b1120] border-red-500/50 shadow-red-950/30'
-          : 'bg-gradient-to-br from-purple-950/30 via-slate-900/60 to-[#0b1120] border-purple-500/30'
-      }`}>
+      {/* 1. AI Opponent Header Card */}
+      <div
+        className={`p-4 rounded-2xl border transition-all duration-300 ${
+          hasWon
+            ? 'bg-gradient-to-br from-rose-950/40 via-red-950/30 to-[#0b1120] border-red-500/50'
+            : 'bg-gradient-to-br from-purple-950/30 via-slate-900/60 to-[#0b1120] border-purple-500/30'
+        }`}
+      >
         <div className="flex items-center justify-between mb-3">
           <div className="flex items-center gap-2.5">
-            <div className={`w-9 h-9 rounded-xl flex items-center justify-center border font-bold ${
-              hasWon
-                ? 'bg-red-500/20 border-red-500 text-red-400 animate-pulse'
-                : 'bg-purple-500/20 border-purple-500/40 text-purple-300'
-            }`}>
+            <div
+              className={`w-9 h-9 rounded-xl flex items-center justify-center border font-bold ${
+                hasWon
+                  ? 'bg-red-500/20 border-red-500 text-red-400'
+                  : 'bg-purple-500/20 border-purple-500/40 text-purple-300'
+              }`}
+            >
               {hasWon ? <Skull size={18} /> : <Bot size={18} />}
             </div>
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
                 <span className="font-mono font-bold text-white text-xs sm:text-sm">
                   {aiBugHunter.aiModelName}
                 </span>
-                <span className={`text-[10px] px-2 py-0.5 rounded-full font-mono font-bold border ${
-                  hasWon
-                    ? 'bg-red-950 text-red-300 border-red-500/60'
-                    : 'bg-purple-950 text-purple-300 border-purple-500/40'
-                }`}>
-                  {hasWon ? 'AI DESTROYED' : 'ONLINE • 99.8% CONFIDENT'}
+                <span
+                  className={`text-[10px] px-2 py-0.5 rounded-full font-mono font-bold border ${
+                    hasWon
+                      ? 'bg-red-950 text-red-300 border-red-500/60'
+                      : 'bg-purple-950 text-purple-300 border-purple-500/40'
+                  }`}
+                >
+                  {hasWon ? 'FLAW EXPOSED' : '99.8% CONFIDENT'}
                 </span>
               </div>
-              <p className="text-[11px] text-gray-400 font-sans">
-                Opponent claiming 100% bug-free logic
+              <p className="text-[11px] text-gray-400">
+                Audit the AI snippet below and prove its hidden flaw without trusting happy-path tests.
               </p>
             </div>
           </div>
 
-          {/* AI HP / Confidence Meter */}
-          <div className="text-right">
+          <div className="text-right shrink-0">
             <span className="text-[10px] text-gray-400 font-mono block">AI INTEGRITY</span>
-            <div className="w-24 sm:w-32 bg-gray-900 rounded-full h-2.5 border border-gray-700/60 overflow-hidden mt-1">
+            <div className="w-24 sm:w-28 bg-gray-900 rounded-full h-2.5 border border-gray-700/60 overflow-hidden mt-1">
               <motion.div
                 className={`h-full ${hasWon ? 'bg-red-500' : 'bg-gradient-to-r from-purple-500 to-cyan-400'}`}
                 animate={{ width: `${aiHp}%` }}
-                transition={{ duration: 0.4 }}
+                transition={{ duration: 0.35 }}
               />
             </div>
           </div>
         </div>
 
-        {/* AI Prompt & Smug Claim */}
         <div className="bg-[#060a14] p-3 rounded-xl border border-gray-800 space-y-1.5 text-xs">
           <div className="flex items-center justify-between text-gray-400 font-mono text-[10px]">
-            <span>USER PROMPT:</span>
-            <span className="text-purple-400 font-semibold">{aiBugHunter.bugCategory}</span>
+            <span>ORIGINAL PROMPT</span>
+            <span className="text-purple-400 font-semibold">AUDIT MODE</span>
           </div>
-          <p className="text-gray-300 italic">"{aiBugHunter.aiPrompt}"</p>
+          <p className="text-gray-300 italic">&ldquo;{aiBugHunter.aiPrompt}&rdquo;</p>
           <div className="pt-1 border-t border-gray-800/80 flex items-start gap-1.5 text-amber-300/90 text-[11px]">
             <Sparkles size={12} className="mt-0.5 shrink-0 text-amber-400" />
-            <span><strong>AI's Boast:</strong> "{aiBugHunter.aiClaim}"</span>
+            <span>
+              <strong>AI&apos;s Claim:</strong> &ldquo;{aiBugHunter.aiClaim}&rdquo;
+            </span>
           </div>
         </div>
       </div>
 
-      {/* ========================================================= */}
-      {/* 2. QUARANTINED FLAWED AI CODE VIEWER */}
-      {/* ========================================================= */}
+      {/* 2. Quarantined AI Code Snippet */}
       <div className="bg-[#080d1a] border border-red-500/30 rounded-xl overflow-hidden shadow-inner">
         <div className="flex items-center justify-between px-3 py-2 bg-[#050812] border-b border-gray-800 text-[11px] font-mono text-gray-400">
           <div className="flex items-center gap-2">
             <Lock size={12} className="text-red-400" />
             <span className="text-red-300 font-bold uppercase tracking-wider text-[10px]">
-              QUARANTINED AI DEFECT: {aiBugHunter.bugCategory}
+              QUARANTINED AI IMPLEMENTATION
             </span>
           </div>
           <div className="flex items-center gap-2">
             <button
               onClick={handleCopyCode}
-              title="Copy snippet for local analysis"
               className="hover:text-white flex items-center gap-1 transition-colors text-[10px]"
             >
               {copiedCode ? <Check size={11} className="text-emerald-400" /> : <Copy size={11} />}
@@ -196,245 +348,139 @@ export default function BreakTheAiHunter({
                 onClick={onLoadCodeToFix}
                 className="text-cyan-400 hover:text-cyan-300 flex items-center gap-1 font-bold text-[10px] bg-cyan-950/60 px-2 py-0.5 rounded border border-cyan-700/50"
               >
-                <span>Audit & Fix in Editor</span>
+                <span>Open Fix Starter</span>
                 <ArrowRight size={11} />
               </button>
             )}
           </div>
         </div>
 
-        <pre className="p-3.5 bg-[#050812] text-purple-200 font-mono text-xs overflow-x-auto leading-relaxed border-b border-gray-800/80">
+        <pre className="code-dark-surface p-3.5 bg-[#050812] text-purple-200 font-mono text-xs overflow-x-auto leading-relaxed border-b border-gray-800/80">
           <code>{aiBugHunter.buggyCode}</code>
         </pre>
 
-        {/* Warning Callout: Anti-Cheat & Learning Barrier */}
-        <div className="p-2.5 bg-red-950/20 flex items-start gap-2 text-xs text-red-300/90 font-sans">
+        <div className="p-2.5 bg-red-950/20 flex items-start gap-2 text-xs text-red-300/90">
           <AlertTriangle size={14} className="text-red-400 shrink-0 mt-0.5" />
           <p className="text-[11px] leading-relaxed">
-            <strong>Anti-Cheat Protection:</strong> Direct copy-pasting of this buggy AI code into the Code Editor will <strong>FAIL</strong> all test cases. Follow the 4-step <em>Senior Bug Radar</em> below to identify and fix the underlying defect!
+            <strong>Audit Guard:</strong> Submitting this unmodified AI snippet fails hidden edge-case checks. Diagnose the defect below before fixing it in the Editor.
           </p>
         </div>
       </div>
 
-      {/* ========================================================= */}
-      {/* 2.5 SENIOR BUG INVESTIGATION RADAR (बग कसा शोधायचा) */}
-      {/* ========================================================= */}
-      <div className="bg-[#070c18] border border-cyan-500/30 rounded-2xl p-3.5 space-y-3 shadow-lg shadow-cyan-950/10">
-        <div className="flex items-center justify-between border-b border-gray-800 pb-2">
-          <div className="flex items-center gap-2 text-cyan-300 font-mono text-xs font-bold uppercase tracking-wider">
-            <Compass size={15} className="text-cyan-400 animate-spin-slow" />
-            <span>Senior Bug Investigation Radar (बग कसा शोधायचा - स्मार्ट गाइड)</span>
+      {/* 3. Step 1: Learner Defect Classification (Does NOT spoil the answer!) */}
+      {aiBugHunter.identificationOptions && aiBugHunter.identificationOptions.length > 0 && (
+        <div className="bg-[#070c18] border border-cyan-500/30 rounded-2xl p-4 space-y-3">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2 text-cyan-300 font-mono text-xs font-bold uppercase tracking-wider">
+              <Search size={14} className="text-cyan-400" />
+              <span>Step 1: Identify the Hidden Defect Hypothesis</span>
+            </div>
+            {hypothesisResult === 'correct' && (
+              <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-500/40">
+                VERIFIED ✓
+              </span>
+            )}
           </div>
-          <span className="text-[10px] text-cyan-400 font-mono font-bold bg-cyan-950 px-2 py-0.5 rounded border border-cyan-700/40">
-            STEP {activeRadarStep} OF 4
-          </span>
-        </div>
 
-        {/* 4 Step Selector Buttons */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 font-mono text-[11px]">
-          <button
-            onClick={() => setActiveRadarStep(1)}
-            className={`p-2 rounded-xl border text-left transition-all flex items-center gap-1.5 ${
-              activeRadarStep === 1
-                ? 'bg-cyan-950/70 border-cyan-400 text-cyan-200 font-bold shadow-md'
-                : 'bg-[#050812] border-gray-800 text-gray-400 hover:text-gray-200'
-            }`}
-          >
-            <Search size={12} className={activeRadarStep === 1 ? 'text-cyan-400' : 'text-gray-500'} />
-            <span className="truncate">1. Spot Syntax</span>
-          </button>
-
-          <button
-            onClick={() => setActiveRadarStep(2)}
-            className={`p-2 rounded-xl border text-left transition-all flex items-center gap-1.5 ${
-              activeRadarStep === 2
-                ? 'bg-cyan-950/70 border-cyan-400 text-cyan-200 font-bold shadow-md'
-                : 'bg-[#050812] border-gray-800 text-gray-400 hover:text-gray-200'
-            }`}
-          >
-            <Eye size={12} className={activeRadarStep === 2 ? 'text-cyan-400' : 'text-gray-500'} />
-            <span className="truncate">2. Memory Trap</span>
-          </button>
-
-          <button
-            onClick={() => setActiveRadarStep(3)}
-            className={`p-2 rounded-xl border text-left transition-all flex items-center gap-1.5 ${
-              activeRadarStep === 3
-                ? 'bg-cyan-950/70 border-cyan-400 text-cyan-200 font-bold shadow-md'
-                : 'bg-[#050812] border-gray-800 text-gray-400 hover:text-gray-200'
-            }`}
-          >
-            <Flame size={12} className={activeRadarStep === 3 ? 'text-rose-400' : 'text-gray-500'} />
-            <span className="truncate">3. Killer Input</span>
-          </button>
-
-          <button
-            onClick={() => setActiveRadarStep(4)}
-            className={`p-2 rounded-xl border text-left transition-all flex items-center gap-1.5 ${
-              activeRadarStep === 4
-                ? 'bg-cyan-950/70 border-cyan-400 text-cyan-200 font-bold shadow-md'
-                : 'bg-[#050812] border-gray-800 text-gray-400 hover:text-gray-200'
-            }`}
-          >
-            <Code2 size={12} className={activeRadarStep === 4 ? 'text-emerald-400' : 'text-gray-500'} />
-            <span className="truncate">4. Senior Fix</span>
-          </button>
-        </div>
-
-        {/* Dynamic Radar Content Panels */}
-        <div className="bg-[#050914] p-3 rounded-xl border border-gray-800 text-xs">
-          {activeRadarStep === 1 && (
-            <div className="space-y-2">
-              <div className="flex items-center gap-1.5 text-amber-300 font-mono font-bold">
-                <Search size={13} className="text-amber-400" />
-                <span>पायरी १: संशयास्पद सिंटॅक्स कुठे आहे? (Code Smell Radar)</span>
-              </div>
-              <p className="text-gray-300 font-sans leading-relaxed">
-                Check the AI's function signature and operators. AI models frequently make subtle assumptions based on other programming languages:
-              </p>
-              <div className="bg-[#02050e] p-2.5 rounded-lg border border-amber-500/30 font-mono text-[11px] text-amber-200">
-                <span className="text-gray-500">// VULNERABLE SYNTAX PATTERN:</span>
-                <p className="font-bold text-red-400 mt-1">{aiBugHunter.bugCategory}</p>
-                <p className="text-gray-400 mt-1">Prompted request: "{aiBugHunter.aiPrompt}"</p>
-              </div>
-            </div>
-          )}
-
-          {activeRadarStep === 2 && (
-            <div className="space-y-2">
-              <div className="flex items-center gap-1.5 text-cyan-300 font-mono font-bold">
-                <Eye size={13} className="text-cyan-400" />
-                <span>पायरी २: मेमरी किंवा एक्झिक्युशन मध्ये काय गडबड होते? (Runtime Execution Trap)</span>
-              </div>
-              <p className="text-gray-300 font-sans leading-relaxed">
-                {aiBugHunter.bugExplanation}
-              </p>
-              <div className="bg-[#02050e] p-2.5 rounded-lg border border-cyan-500/30 font-mono text-[11px] text-cyan-200">
-                <span className="text-gray-500">// UNDER THE HOOD:</span>
-                <p className="text-cyan-300 mt-1">
-                  Single happy-path calls pass unnoticed, but concurrent calls or production scale break state isolation!
-                </p>
-              </div>
-            </div>
-          )}
-
-          {activeRadarStep === 3 && (
-            <div className="space-y-2">
-              <div className="flex items-center gap-1.5 text-rose-300 font-mono font-bold">
-                <Flame size={13} className="text-rose-400" />
-                <span>पायरी ३: किलर इनपुट देऊन कसा फोडायचा? (The Breaking Input)</span>
-              </div>
-              <p className="text-gray-300 font-sans leading-relaxed">
-                This exact input breaks the AI's invariant and proves the existence of the production defect:
-              </p>
-              <div className="bg-[#02050e] p-2.5 rounded-lg border border-red-500/40 font-mono text-[11px] text-red-300 flex items-center justify-between">
-                <span>{aiBugHunter.killerInput || 'Edge test vectors in attack console below'}</span>
+          <div className="space-y-2">
+            {aiBugHunter.identificationOptions.map((opt, idx) => {
+              const isSelected = selectedHypothesis === idx;
+              return (
                 <button
+                  key={idx}
                   onClick={() => {
-                    if (aiBugHunter.attackScenarios?.[1]) {
-                      setSelectedScenario(aiBugHunter.attackScenarios[1]);
-                      handleLaunchAttack(aiBugHunter.attackScenarios[1]);
-                    }
+                    setSelectedHypothesis(idx);
+                    setHypothesisResult(null);
                   }}
-                  className="px-2 py-1 bg-red-900/60 hover:bg-red-800 text-red-200 rounded font-bold text-[10px] transition-colors"
+                  className={`w-full text-left p-2.5 rounded-xl border text-xs font-mono transition-all flex items-center gap-2.5 ${
+                    isSelected
+                      ? 'bg-cyan-950/60 border-cyan-400 text-white'
+                      : 'bg-[#050812] border-gray-800 text-gray-300 hover:border-gray-700'
+                  }`}
                 >
-                  Fire Attack Now
+                  <span
+                    className={`w-5 h-5 rounded-md flex items-center justify-center text-[10px] font-bold border ${
+                      isSelected
+                        ? 'bg-cyan-500 text-black border-cyan-400'
+                        : 'bg-gray-900 text-gray-400 border-gray-700'
+                    }`}
+                  >
+                    {String.fromCharCode(65 + idx)}
+                  </span>
+                  <span>{opt}</span>
                 </button>
-              </div>
-            </div>
-          )}
+              );
+            })}
+          </div>
 
-          {activeRadarStep === 4 && (
-            <div className="space-y-2">
-              <div className="flex items-center gap-1.5 text-emerald-300 font-mono font-bold">
-                <Code2 size={13} className="text-emerald-400" />
-                <span>पायरी ४: सिनियर इंजिनिअरप्रमाणे कसा दुरुस्त करायचा? (The Senior Fix Recipe)</span>
-              </div>
-              <p className="text-gray-300 font-sans leading-relaxed">
-                Standard industry pattern to make this code 100% bug-free and pass all test cases:
-              </p>
-              <div className="bg-[#02050e] p-2.5 rounded-lg border border-emerald-500/30 font-mono text-[11px] text-emerald-200 space-y-1">
-                <p className="text-gray-400">// SENIOR ENGINEER ARCHITECTURAL PATTERN:</p>
-                <p className="text-emerald-300">
-                  1. Eliminate mutable shared references (use immutable defaults like None / undefined).
-                </p>
-                <p className="text-emerald-300">
-                  2. Allocate fresh data structures inside the function scope per invocation.
-                </p>
-                <p className="text-emerald-300">
-                  3. Use value equality (==) and explicit type casting (Number(), OR col IS NULL).
-                </p>
-              </div>
-            </div>
-          )}
+          <div className="flex items-center justify-between gap-2 pt-1">
+            <button
+              onClick={handleCheckHypothesis}
+              disabled={selectedHypothesis === null}
+              className="px-4 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 disabled:opacity-40 text-white font-mono font-bold text-xs transition-colors"
+            >
+              Verify Diagnosis
+            </button>
+            {hypothesisResult === 'wrong' && (
+              <span className="text-xs text-rose-400 font-mono flex items-center gap-1">
+                <XCircle size={13} /> Incorrect hypothesis — inspect lines carefully and try again.
+              </span>
+            )}
+            {hypothesisResult === 'correct' && (
+              <span className="text-xs text-emerald-400 font-mono flex items-center gap-1">
+                <CheckCircle2 size={13} /> Exact match! Now prove it with a Killer Input below.
+              </span>
+            )}
+          </div>
         </div>
-      </div>
+      )}
 
-      {/* ========================================================= */}
-      {/* 3. KILLER INPUT ARSENAL (ATTACK CONSOLE) */}
-      {/* ========================================================= */}
+      {/* 4. Step 2: Killer Input Attack Console */}
       <div className="bg-[#0a1020] border border-gray-800 rounded-2xl p-4 space-y-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2 text-cyan-300 font-mono text-xs font-bold uppercase tracking-wider">
             <Swords size={15} className="text-cyan-400" />
-            <span>Killer Input Attack Console</span>
+            <span>Step 2: Break the AI with a Killer Input</span>
           </div>
-          <span className="text-[10px] text-gray-400 font-mono">
-            Phase 2: Break The AI
-          </span>
+          <span className="text-[10px] text-gray-400 font-mono">Falsification Test</span>
         </div>
 
-        <p className="text-gray-300 text-xs font-sans leading-relaxed">
-          Select or craft an edge-case test input that causes this AI code to crash, return the wrong answer, or hang.
+        <p className="text-gray-300 text-xs leading-relaxed">
+          Choose a test vector or craft your own input that causes the AI code above to crash or return the wrong result.
         </p>
 
-        {/* Preset Attack Scenarios */}
         {aiBugHunter.attackScenarios && aiBugHunter.attackScenarios.length > 0 && (
-          <div className="space-y-2">
-            <span className="text-[10px] font-mono font-bold text-gray-400 uppercase tracking-wider block">
-              Pre-Crafted Test Vectors:
-            </span>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              {aiBugHunter.attackScenarios.map((sc) => {
-                const isSelected = selectedScenario?.id === sc.id;
-                return (
-                  <button
-                    key={sc.id}
-                    onClick={() => {
-                      setSelectedScenario(sc);
-                      setAttackResult(null);
-                    }}
-                    className={`p-2.5 rounded-xl text-left border transition-all text-xs font-mono flex flex-col gap-1 ${
-                      isSelected
-                        ? 'bg-cyan-950/50 border-cyan-500 text-white shadow-md'
-                        : 'bg-[#060a14] border-gray-800 text-gray-300 hover:border-gray-700'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="font-bold text-[11px] text-cyan-300 flex items-center gap-1">
-                        <Flame size={12} className={sc.breaksAi ? 'text-red-400' : 'text-gray-500'} />
-                        {sc.label}
-                      </span>
-                      {sc.breaksAi && (
-                        <span className="text-[9px] px-1.5 py-0.2 bg-red-950 text-red-400 border border-red-700/50 rounded">
-                          Deadly
-                        </span>
-                      )}
-                    </div>
-                    <span className="text-[10px] text-gray-400 truncate font-mono">
-                      {sc.input}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            {aiBugHunter.attackScenarios.map((sc) => {
+              const isSelected = selectedScenario?.id === sc.id;
+              return (
+                <button
+                  key={sc.id}
+                  onClick={() => {
+                    setSelectedScenario(sc);
+                    setCustomInput('');
+                    setAttackResult(null);
+                  }}
+                  className={`p-2.5 rounded-xl text-left border transition-all text-xs font-mono flex flex-col gap-1 ${
+                    isSelected
+                      ? 'bg-cyan-950/50 border-cyan-500 text-white shadow-md'
+                      : 'bg-[#060a14] border-gray-800 text-gray-300 hover:border-gray-700'
+                  }`}
+                >
+                  <span className="font-bold text-[11px] text-cyan-300 flex items-center gap-1">
+                    <Flame size={12} className="text-amber-400" />
+                    {sc.label}
+                  </span>
+                  <span className="text-[10px] text-gray-400 truncate">{sc.input}</span>
+                </button>
+              );
+            })}
           </div>
         )}
 
-        {/* Custom Input Attack Box */}
-        <div className="pt-2">
+        <div className="pt-1">
           <label className="text-[10px] font-mono font-bold text-gray-400 uppercase tracking-wider block mb-1.5">
-            Or Fire Custom Killer Input:
+            Or Test Custom Adversarial Input:
           </label>
           <div className="flex gap-2">
             <input
@@ -445,97 +491,126 @@ export default function BreakTheAiHunter({
                 setSelectedScenario(null);
                 setAttackResult(null);
               }}
-              placeholder={aiBugHunter.killerInput || 'Enter custom killer test case input...'}
-              className="flex-1 bg-[#060a14] border border-gray-700 rounded-xl px-3 py-2 text-xs font-mono text-cyan-200 placeholder:text-gray-600 focus:outline-none focus:border-cyan-500 transition-colors"
+              placeholder="e.g. [], target = 999, token_id = 1000, status = NULL..."
+              className="flex-1 bg-[#060a14] border border-gray-700 rounded-xl px-3 py-2 text-xs font-mono text-cyan-200 placeholder:text-gray-600 focus:outline-none focus:border-cyan-500"
             />
             <button
               onClick={() => handleLaunchAttack()}
-              disabled={isAttacking}
-              className="px-4 py-2 bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500 text-white font-mono font-bold text-xs rounded-xl shadow-lg shadow-red-900/30 flex items-center gap-1.5 disabled:opacity-50 transition-all shrink-0"
+              disabled={isAttacking || (!selectedScenario && !customInput.trim())}
+              className="px-4 py-2 bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500 text-white font-mono font-bold text-xs rounded-xl shadow-lg flex items-center gap-1.5 disabled:opacity-50 transition-all shrink-0"
             >
-              {isAttacking ? (
-                <RotateCcw size={13} className="animate-spin" />
-              ) : (
-                <Flame size={13} />
-              )}
-              <span>{isAttacking ? 'Simulating...' : 'Attack AI'}</span>
+              {isAttacking ? <RotateCcw size={13} className="animate-spin" /> : <Flame size={13} />}
+              <span>{isAttacking ? 'Testing...' : 'Attack AI'}</span>
             </button>
           </div>
         </div>
       </div>
 
-      {/* ========================================================= */}
-      {/* 4. ATTACK BATTLE RESULTS & POST-MORTEM */}
-      {/* ========================================================= */}
+      {/* 5. Evaluation Output & Post-Audit Reveal (Only shown AFTER attempting/breaking) */}
       <AnimatePresence>
-        {attackResult && (
+        {(attackResult || hasWon) && (
           <motion.div
-            initial={{ opacity: 0, y: 8, scale: 0.98 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -8 }}
-            className={`p-4 rounded-2xl border shadow-xl ${
-              attackResult.broken
-                ? 'bg-gradient-to-br from-red-950/40 to-[#070b14] border-red-500/60 shadow-red-950/20'
-                : 'bg-gradient-to-br from-amber-950/30 to-[#070b14] border-amber-500/40 shadow-amber-950/20'
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0 }}
+            className={`p-4 rounded-2xl border shadow-xl space-y-3 ${
+              hasWon || attackResult?.broken
+                ? 'bg-gradient-to-br from-red-950/40 to-[#070b14] border-emerald-500/50'
+                : 'bg-gradient-to-br from-amber-950/30 to-[#070b14] border-amber-500/40'
             }`}
           >
-            <div className="flex items-start justify-between gap-3 mb-2">
-              <div className="flex items-center gap-2">
-                {attackResult.broken ? (
-                  <div className="w-8 h-8 rounded-xl bg-red-500/20 border border-red-500 text-red-400 flex items-center justify-center font-bold">
-                    <Skull size={18} />
+            {attackResult && (
+              <>
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-center gap-2">
+                    <div
+                      className={`w-8 h-8 rounded-xl flex items-center justify-center border ${
+                        attackResult.broken
+                          ? 'bg-emerald-500/20 border-emerald-500 text-emerald-400'
+                          : 'bg-amber-500/20 border-amber-500 text-amber-400'
+                      }`}
+                    >
+                      {attackResult.broken ? <CheckCircle2 size={18} /> : <ShieldAlert size={18} />}
+                    </div>
+                    <div>
+                      <h4
+                        className={`font-mono font-bold text-sm ${
+                          attackResult.broken ? 'text-emerald-400' : 'text-amber-300'
+                        }`}
+                      >
+                        {attackResult.broken
+                          ? 'AI Invariant Broken! Flaw Confirmed.'
+                          : 'AI Passed That Input — Keep Hunting!'}
+                      </h4>
+                      <p className="text-[11px] text-gray-400">
+                        {attackResult.broken
+                          ? 'You proved the AI snippet fails under edge conditions.'
+                          : 'Try targeting another boundary vector to expose the bug.'}
+                      </p>
+                    </div>
                   </div>
-                ) : (
-                  <div className="w-8 h-8 rounded-xl bg-amber-500/20 border border-amber-500 text-amber-400 flex items-center justify-center font-bold">
-                    <ShieldAlert size={18} />
+                </div>
+
+                <div className="bg-[#050812] p-3 rounded-xl border border-gray-800 font-mono text-xs space-y-1">
+                  <div className="text-[10px] text-gray-400 uppercase font-bold">Execution Output:</div>
+                  <div className={attackResult.broken ? 'text-rose-300 font-bold' : 'text-gray-300'}>
+                    {attackResult.output}
+                  </div>
+                </div>
+              </>
+            )}
+
+            {/* Revealed ONLY after the AI is broken */}
+            {hasWon && (
+              <div className="space-y-3 pt-2 border-t border-gray-800">
+                <div>
+                  <h5 className="font-mono text-xs font-bold text-cyan-300 uppercase mb-1">
+                    Verified Root Cause Reasoning:
+                  </h5>
+                  <p className="text-xs text-gray-200 leading-relaxed">{aiBugHunter.bugExplanation}</p>
+                </div>
+
+                {solutionCode && (
+                  <div>
+                    <h5 className="font-mono text-xs font-bold text-emerald-400 uppercase mb-1 flex items-center gap-1.5">
+                      <Code2 size={13} />
+                      <span>Corrected Production Implementation:</span>
+                    </h5>
+                    <pre className="code-dark-surface p-3 bg-[#050812] rounded-xl border border-emerald-500/30 font-mono text-xs text-emerald-300 overflow-x-auto">
+                      <code>{solutionCode}</code>
+                    </pre>
                   </div>
                 )}
-                <div>
-                  <h4 className={`font-mono font-bold text-sm ${
-                    attackResult.broken ? 'text-red-400' : 'text-amber-300'
-                  }`}>
-                    {attackResult.broken
-                      ? 'AI DESTROYED! CRITICAL FLAW EXPOSED!'
-                      : 'AI Survived This Attack!'}
-                  </h4>
-                  <p className="text-[11px] text-gray-400">
-                    {attackResult.broken
-                      ? 'You successfully found the fatal edge case that broke the AI model!'
-                      : 'The AI model correctly handled this specific input vector.'}
-                  </p>
-                </div>
+
+                {additionalTestCases.length > 0 && (
+                  <div>
+                    <h5 className="font-mono text-xs font-bold text-purple-300 uppercase mb-1">
+                      Regression Test Cases:
+                    </h5>
+                    <div className="space-y-1.5">
+                      {additionalTestCases.map((tc) => (
+                        <div
+                          key={tc.id}
+                          className="p-2 bg-[#050812] rounded-lg border border-gray-800 font-mono text-[11px] text-gray-300"
+                        >
+                          <span className="text-cyan-300 font-bold">{tc.name}:</span> {tc.input} ➔{' '}
+                          <span className="text-emerald-400 font-bold">{tc.expectedOutput}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
+            )}
 
-              {attackResult.broken && (
-                <span className="text-[10px] font-mono px-2 py-1 rounded-lg bg-emerald-950 text-emerald-300 border border-emerald-500/50 font-bold">
-                  +150 XP EARNED
-                </span>
-              )}
-            </div>
-
-            {/* Execution Output Trace */}
-            <div className="bg-[#050812] p-3 rounded-xl border border-gray-800 font-mono text-xs my-2.5 space-y-1">
-              <div className="text-[10px] text-gray-400 uppercase font-bold">Execution Output:</div>
-              <div className={attackResult.broken ? 'text-red-300 font-bold' : 'text-gray-300'}>
-                {attackResult.output}
-              </div>
-            </div>
-
-            {/* Post-Mortem Explanation */}
-            <div className="text-xs text-gray-300 font-sans leading-relaxed pt-2 border-t border-gray-800/80">
-              <strong className="text-white block mb-0.5">Post-Mortem Root Cause Analysis:</strong>
-              {attackResult.reason}
-            </div>
-
-            {/* Action Buttons */}
-            <div className="flex flex-wrap items-center gap-2 mt-3 pt-3 border-t border-gray-800/80">
+            <div className="flex flex-wrap items-center gap-2 pt-2">
               {onLoadCodeToFix && (
                 <button
                   onClick={onLoadCodeToFix}
                   className="px-3.5 py-1.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white font-mono font-bold text-xs flex items-center gap-1.5 shadow-md transition-colors"
                 >
                   <Bug size={13} />
-                  <span>Load Into Editor & Fix Bug</span>
+                  <span>Fix in Code Editor</span>
                 </button>
               )}
               <button
@@ -543,7 +618,7 @@ export default function BreakTheAiHunter({
                 className="px-3 py-1.5 rounded-xl bg-gray-800 hover:bg-gray-700 text-gray-300 font-mono text-xs flex items-center gap-1 transition-colors"
               >
                 <RotateCcw size={12} />
-                <span>Reset Simulation</span>
+                <span>Reset Audit</span>
               </button>
             </div>
           </motion.div>

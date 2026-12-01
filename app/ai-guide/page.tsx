@@ -9,6 +9,8 @@ import {
 import AdSlot from '@/components/AdSlot';
 import Logo from '@/components/Logo';
 import Footer from '@/components/Footer';
+import ThemeToggle from '@/components/ThemeToggle';
+import GoogleLoginButton from '@/components/GoogleLoginButton';
 
 const AUDIT_STEPS = [
   {
@@ -66,15 +68,17 @@ export default function AiGuidePage() {
       <nav className="fixed top-0 left-0 right-0 z-50 bg-[#050d1a]/85 backdrop-blur-md border-b border-purple-500/20">
         <div className="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between">
           <Logo size="md" showTagline={true} />
-          <div className="flex items-center gap-4 text-xs font-mono">
-            <Link href="/dashboard" className="text-gray-400 hover:text-white transition-colors">
+          <div className="flex items-center gap-2.5 sm:gap-3 text-xs font-mono">
+            <Link href="/dashboard" className="hidden sm:inline text-gray-400 hover:text-white transition-colors">
               Dashboard
             </Link>
+            <ThemeToggle />
+            <GoogleLoginButton compact={true} ctaLabel="Save Levels" />
             <Link
               href="/game"
-              className="bg-gradient-to-r from-purple-600 to-cyan-600 hover:from-purple-500 hover:to-cyan-500 text-white px-4 py-2 rounded-lg font-bold transition-all"
+              className="bg-gradient-to-r from-purple-600 to-cyan-600 hover:from-purple-500 hover:to-cyan-500 text-white px-3 sm:px-4 py-2 rounded-lg font-bold transition-all"
             >
-              Start Auditing
+              Arena
             </Link>
           </div>
         </div>
@@ -170,7 +174,7 @@ export default function AiGuidePage() {
                   <AlertTriangle size={15} />
                   <span>{c.concept}</span>
                 </div>
-                <div className="bg-[#050a14] p-3 rounded-xl border border-gray-800 font-mono text-xs text-emerald-300 mb-3 overflow-x-auto">
+                <div className="code-dark-surface bg-[#050a14] p-3 rounded-xl border border-gray-800 font-mono text-xs text-emerald-300 mb-3 overflow-x-auto">
                   <pre>{c.example}</pre>
                 </div>
                 <p className="text-xs text-gray-300 leading-relaxed font-mono">

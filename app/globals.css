@@ -24,44 +24,171 @@ body {
   background-color: var(--navy);
   color: white;
   font-family: 'Inter', system-ui, sans-serif;
+  transition: background-color 0.2s ease, color 0.2s ease;
 }
 
-/* Cyber grid background */
-.cyber-grid {
+/* ========================================================= */
+/* LIGHT THEME SUPPORT (Full Body, Cards, Insets & Text)     */
+/* ========================================================= */
+html.light body {
+  background-color: #f1f5f9 !important;
+  color: #0f172a !important;
+}
+
+html.light .cyber-grid {
   background-image:
-    linear-gradient(rgba(139, 92, 246, 0.05) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(139, 92, 246, 0.05) 1px, transparent 1px);
+    linear-gradient(rgba(14, 165, 233, 0.08) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(14, 165, 233, 0.08) 1px, transparent 1px);
   background-size: 50px 50px;
 }
 
-/* Neon glow effects */
-.neon-purple {
-  box-shadow: 0 0 20px rgba(139, 92, 246, 0.4);
+/* Page Backgrounds */
+html.light [class*="bg-[#050d1a]"],
+html.light [class*="bg-[#060a14]"],
+html.light [class*="bg-[#070b14]"] {
+  background-color: #f1f5f9 !important;
+  color: #0f172a;
 }
 
-.neon-cyan {
-  box-shadow: 0 0 20px rgba(6, 182, 212, 0.4);
+/* Elevated Card Surfaces */
+html.light [class*="bg-[#0b1120]"],
+html.light [class*="bg-[#0a1628]"],
+html.light [class*="bg-[#0a1324]"],
+html.light [class*="bg-[#0c1424]"],
+html.light [class*="bg-[#081220]"],
+html.light [class*="bg-[#081824]"],
+html.light [class*="bg-[#07131a]"],
+html.light [class*="bg-[#070c18]"],
+html.light [class*="bg-[#0a1020]"],
+html.light [class*="bg-[#090d18]"] {
+  background-color: #ffffff !important;
+  color: #0f172a;
+  box-shadow: 0 4px 16px -4px rgba(15, 23, 42, 0.08);
 }
 
-.text-neon-purple {
-  text-shadow: 0 0 10px rgba(139, 92, 246, 0.6);
+/* Inset Panels & Top Bars */
+html.light [class*="bg-[#080d1a]"],
+html.light [class*="bg-[#050812]"],
+html.light [class*="bg-[#090f1d]"],
+html.light [class*="bg-[#0e1628]"],
+html.light [class*="bg-[#030712]"],
+html.light [class*="bg-[#050a14]"],
+html.light [class*="bg-[#0f172a]"],
+html.light [class*="bg-[#111a2e]"],
+html.light [class*="bg-[#040e16]"],
+html.light [class*="bg-[#05141e]"] {
+  background-color: #f8fafc !important;
+  color: #1e293b;
 }
 
-.text-neon-cyan {
-  text-shadow: 0 0 10px rgba(6, 182, 212, 0.6);
+html.light [class*="bg-[#131f38]"] {
+  background-color: #e0f2fe !important;
+  color: #0369a1 !important;
 }
 
-/* Code block styling */
-.code-block {
-  font-family: 'Fira Code', 'Consolas', 'Monaco', monospace;
-  font-size: 0.875rem;
-  line-height: 1.6;
-  background: #0a0f1e;
-  border: 1px solid rgba(139, 92, 246, 0.3);
-  border-radius: 0.5rem;
-  padding: 1rem;
-  overflow-x: auto;
-  white-space: pre;
+html.light nav,
+html.light header,
+html.light footer {
+  background-color: rgba(255, 255, 255, 0.92) !important;
+  border-color: #cbd5e1 !important;
+  color: #0f172a !important;
+}
+
+/* Borders */
+html.light [class*="border-gray-800"],
+html.light [class*="border-gray-900"],
+html.light [class*="border-gray-700"] {
+  border-color: #cbd5e1 !important;
+}
+
+/* Text Contrast in Light Mode */
+html.light .text-white {
+  color: #0f172a !important;
+}
+html.light .text-gray-100,
+html.light .text-gray-200 {
+  color: #1e293b !important;
+}
+html.light .text-gray-300 {
+  color: #334155 !important;
+}
+html.light .text-gray-400 {
+  color: #475569 !important;
+}
+html.light .text-gray-500 {
+  color: #64748b !important;
+}
+
+html.light .text-cyan-200,
+html.light .text-cyan-300,
+html.light .text-cyan-400 {
+  color: #0369a1 !important;
+}
+html.light .text-purple-200,
+html.light .text-purple-300,
+html.light .text-purple-400 {
+  color: #6d28d9 !important;
+}
+html.light .text-emerald-200,
+html.light .text-emerald-300,
+html.light .text-emerald-400 {
+  color: #047857 !important;
+}
+html.light .text-amber-300,
+html.light .text-amber-400,
+html.light .text-yellow-400 {
+  color: #b45309 !important;
+}
+html.light .text-rose-300,
+html.light .text-rose-400 {
+  color: #be123c !important;
+}
+
+/* Preserve white text on solid/gradient colored buttons */
+html.light [class*="bg-gradient-to-r"].text-white,
+html.light [class*="bg-gradient-to-r"] .text-white,
+html.light .bg-cyan-600.text-white,
+html.light .bg-purple-600.text-white,
+html.light .bg-red-600.text-white,
+html.light .bg-emerald-600.text-white,
+html.light .bg-gray-800.text-white {
+  color: #ffffff !important;
+}
+
+html.light [class*="from-purple-950"],
+html.light [class*="from-amber-950"],
+html.light [class*="from-emerald-950"],
+html.light [class*="from-cyan-950"],
+html.light [class*="from-red-950"] {
+  background-image: linear-gradient(135deg, #f8fafc, #eff6ff) !important;
+}
+
+/* Keep interactive CodeEditor syntax container high-contrast dark */
+html.light .code-dark-surface,
+html.light .code-dark-surface [class*="bg-[#"] {
+  background-color: #0b1120 !important;
+  color: #e2e8f0 !important;
+}
+html.light .code-dark-surface .text-cyan-200 {
+  color: #a5f3fc !important;
+}
+html.light .code-dark-surface .text-purple-400 {
+  color: #c084fc !important;
+}
+html.light .code-dark-surface .text-amber-300 {
+  color: #fcd34d !important;
+}
+html.light .code-dark-surface .text-gray-300 {
+  color: #cbd5e1 !important;
+}
+
+/* Hide scrollbars cleanly where horizontal chips scroll */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }
 
 /* Custom scrollbar */
@@ -89,36 +216,6 @@ body {
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
-}
-
-/* Card hover effect */
-.game-card {
-  transition: transform 0.2s, box-shadow 0.2s;
-}
-
-.game-card:hover {
-  transform: translateY(-2px);
-}
-
-/* Pulse animation for daily challenge */
-@keyframes pulse-glow {
-  0%, 100% { box-shadow: 0 0 10px rgba(139, 92, 246, 0.3); }
-  50% { box-shadow: 0 0 25px rgba(139, 92, 246, 0.6); }
-}
-
-.pulse-glow {
-  animation: pulse-glow 2s infinite;
-}
-
-/* Shimmer loading effect */
-@keyframes shimmer {
-  0% { background-position: -200% 0; }
-  100% { background-position: 200% 0; }
-}
-
-/* XP bar animation */
-.xp-bar-fill {
-  transition: width 1s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 /* Reduced motion */

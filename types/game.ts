@@ -32,6 +32,18 @@ export interface SmartThinking {
   edgeCaseWarning: string;
 }
 
+export interface LearningModule {
+  beginnerExplanation: string;
+  realWorldExample: string;
+  commonMistakes: string[];
+  knowledgeCheck: {
+    question: string;
+    options: string[];
+    correctIndex: number;
+    explanation: string;
+  };
+}
+
 export interface AttackScenario {
   id: string;
   label: string;
@@ -51,6 +63,8 @@ export interface AiBugHunter {
   killerInput: string;
   suggestedKillerInputs?: string[];
   attackScenarios?: AttackScenario[];
+  identificationOptions?: string[];
+  correctOptionIndex?: number;
 }
 
 export interface LeetCodeChallenge {
@@ -65,6 +79,7 @@ export interface LeetCodeChallenge {
   description: string;
   constraints: string[];
   smartThinking?: SmartThinking;
+  learningModule?: LearningModule;
   aiBugHunter?: AiBugHunter;
   starterCode?: string;
   codeSnippet: string;
@@ -171,6 +186,32 @@ export interface TrackLevelProgress {
   completedLevels: number[];
 }
 
+export interface ActivityEvent {
+  id: string;
+  challengeId: string;
+  title: string;
+  track: DomainTrack;
+  language: Language;
+  level: number;
+  passed: boolean;
+  xpEarned: number;
+  timestamp: string;
+  mode: 'arena' | 'ai-audit' | 'daily';
+}
+
+export interface DailyActivityStats {
+  solved: number;
+  attempts: number;
+  xp: number;
+}
+
+export interface WeeklyChallengeProgress {
+  weekKey: string;
+  solvedCount: number;
+  target: number;
+  claimed: boolean;
+}
+
 export interface PlayerProgress {
   userId?: string;
   selectedLanguage: Language;
@@ -185,6 +226,14 @@ export interface PlayerProgress {
   dailyChallengeCompleted: boolean;
   dailyChallengeDate: string;
   achievements: string[];
+  totalAttempts?: number;
+  passedAttempts?: number;
+  recentActivity?: ActivityEvent[];
+  dailyActivity?: Record<string, DailyActivityStats>;
+  weeklyChallengeProgress?: WeeklyChallengeProgress;
+  solvedChallengeIds?: string[];
+  auditedChallengeIds?: string[];
+  completedTopics?: string[];
 }
 
 export interface Achievement {
@@ -197,6 +246,11 @@ export interface Achievement {
 
 export interface LevelResult {
   language: Language;
+  track?: DomainTrack;
+  challengeId?: string;
+  challengeTitle?: string;
+  topics?: string[];
+  mode?: 'arena' | 'ai-audit' | 'daily';
   level: number;
   correct: boolean;
   userAnswer: string;

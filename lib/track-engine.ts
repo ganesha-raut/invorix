@@ -1,4 +1,11 @@
-import { Language, DomainTrack, LeetCodeChallenge, DifficultyLevel, AiBugHunter } from '@/types/game';
+import {
+  Language,
+  DomainTrack,
+  LeetCodeChallenge,
+  DifficultyLevel,
+  AiBugHunter,
+  LearningModule,
+} from '@/types/game';
 
 export interface TrackMeta {
   id: DomainTrack;
@@ -133,7 +140,181 @@ export function getTrackChallenge(
     ch.aiBugHunter = generateFallbackAiBugHunter(ch);
   }
 
+  if (!ch.aiBugHunter.identificationOptions) {
+    ch.aiBugHunter = enrichAiBugHunter(ch.aiBugHunter, ch.track);
+  }
+
+  if (!ch.learningModule) {
+    ch.learningModule = buildLearningModule(ch);
+  }
+
   return ch;
+}
+
+export function getChallengeCatalog(
+  track: DomainTrack,
+  language: Language,
+  count = 12
+): LeetCodeChallenge[] {
+  const list: LeetCodeChallenge[] = [];
+  for (let lvl = 1; lvl <= count; lvl++) {
+    list.push(getTrackChallenge(track, language, lvl));
+  }
+  return list;
+}
+
+function enrichAiBugHunter(hunter: AiBugHunter, track: DomainTrack): AiBugHunter {
+  const correctCategory = hunter.bugCategory;
+  const distractorsByTrack: Record<DomainTrack, string[]> = {
+    dsa: [
+      'Syntax indentation error in function header',
+      'O(log N) hash table collision overflow',
+      'Recursion stack limit exceeded on 1-element array',
+    ],
+    datascience: [
+      'Floating-point IEEE-754 underflow in cosine norm',
+      'SQL JOIN Cartesian explosion on unique primary keys',
+      'Off-by-one loop boundary in scalar constant',
+    ],
+    systemdesign: [
+      'DNS TTL cache invalidation timeout on localhost',
+      'B-Tree disk sector fragmentation during read-only query',
+      'UTF-8 string encoding mismatch in JSON header',
+    ],
+    'ai-audit': [
+      'Syntax typo preventing module import cleanly',
+      'Hardcoded recursive base case causing O(2^N) blowup',
+      'Missing semicolon at end of module statement',
+    ],
+  };
+
+  const options = [correctCategory, ...distractorsByTrack[track].slice(0, 3)];
+  // Deterministic rotation based on bugCategory string length
+  const shift = correctCategory.length % options.length;
+  const rotated = [...options.slice(shift), ...options.slice(0, shift)];
+  const correctOptionIndex = rotated.indexOf(correctCategory);
+
+  return {
+    ...hunter,
+    identificationOptions: rotated,
+    correctOptionIndex,
+  };
+}
+
+function buildLearningModule(ch: LeetCodeChallenge): LearningModule {
+  const titleLower = ch.title.toLowerCase();
+
+  if (titleLower.includes('two sum')) {
+    return {
+      beginnerExplanation:
+        'Because the array is already sorted in ascending order, we place one pointer at the smallest element (left) and one at the largest element (right). Comparing their sum against target eliminates an entire row/column of pairs at every step.',
+      realWorldExample:
+        'Matching two financial transactions in a sorted ledger whose net sum triggers a compliance threshold without scanning every pair in O(N^2).',
+      commonMistakes: [
+        'Using nested loops O(N^2) instead of advancing pointers in O(N).',
+        'Using while (left <= right) and pairing the same element with itself.',
+        'Forgetting to return -1 when pointers cross without a valid pair.',
+      ],
+      knowledgeCheck: {
+        question: 'When nums[left] + nums[right] > target in a sorted ascending array, which pointer moves?',
+        options: [
+          'Decrement right (right--) to reduce the sum',
+          'Increment left (left++) to reduce the sum',
+          'Reset both pointers to the midpoint',
+          'Sort the array again in descending order',
+        ],
+        correctIndex: 0,
+        explanation:
+          'Since nums is ascending, moving right leftward guarantees a smaller or equal sum, whereas moving left rightward can only increase the sum.',
+      },
+    };
+  }
+
+  if (titleLower.includes('sliding window')) {
+    return {
+      beginnerExplanation:
+        'Instead of re-summing k elements at every index, maintain a rolling sum of width k. When advancing one position right, simply add the entering element and subtract the element leaving the left boundary.',
+      realWorldExample:
+        'Computing moving averages over 60-second telemetry streams (CPU utilization, latency spikes, or stock ticks) in constant O(1) time per tick.',
+      commonMistakes: [
+        'Recomputing sum(nums[i:i+k]) inside the loop (degrades to O(N*k)).',
+        'Off-by-one indexing when subtracting nums[i - k].',
+        'Initializing max_sum to 0 instead of first window sum when arrays contain negative values.',
+      ],
+      knowledgeCheck: {
+        question: 'What is the time complexity of sliding a fixed window of size k across N elements?',
+        options: ['O(N)', 'O(N * k)', 'O(N log k)', 'O(k^2)'],
+        correctIndex: 0,
+        explanation: 'Each element enters and leaves the window at most once, keeping total work strictly linear O(N).',
+      },
+    };
+  }
+
+  if (titleLower.includes('binary search')) {
+    return {
+      beginnerExplanation:
+        'Binary search shrinks the candidate interval [low, high] by half each iteration. Using mid = low + ((high - low) >> 1) avoids 32-bit integer overflow when low + high exceeds INT_MAX.',
+      realWorldExample:
+        'Searching timestamp-indexed write-ahead logs (WAL), database B-tree leaf pages, or locating the exact git commit that introduced a regression via git bisect.',
+      commonMistakes: [
+        'Using while (low < high) when checking exact equality at the final element.',
+        'Updating low = mid instead of mid + 1, causing an infinite loop on 2-element slices.',
+        'Computing (low + high) / 2 in fixed-width integer languages (overflow risk).',
+      ],
+      knowledgeCheck: {
+        question: 'Why compute mid = low + Math.floor((high - low) / 2) instead of (low + high) / 2?',
+        options: [
+          'Prevents signed 32-bit integer overflow for large indices',
+          'Forces O(1) lookup without comparisons',
+          'Allows searching unsorted arrays directly',
+          'Doubles the branch prediction hit rate',
+        ],
+        correctIndex: 0,
+        explanation: 'Adding two large positive integers can overflow before division; subtracting low from high keeps intermediate values bounded.',
+      },
+    };
+  }
+
+  if (titleLower.includes('climbing stairs')) {
+    return {
+      beginnerExplanation:
+        'Any state dp[i] depends exclusively on the immediately preceding two states: dp[i - 1] (one step) and dp[i - 2] (two steps). Rolling two scalar variables solves this in O(N) time and O(1) memory.',
+      realWorldExample:
+        'Counting valid packet scheduling combinations or layout line-wrapping paths using bounded-state dynamic programming.',
+      commonMistakes: [
+        'Using naive recursion climb(n-1) + climb(n-2), which takes exponential O(2^N) time.',
+        'Off-by-one confusion between 0-indexed Fibonacci and 1-indexed stair steps.',
+      ],
+      knowledgeCheck: {
+        question: 'How much auxiliary space does optimal tabulation for Climbing Stairs require?',
+        options: ['O(1) using two rolling variables', 'O(N^2)', 'O(N log N)', 'O(2^N)'],
+        correctIndex: 0,
+        explanation: 'Only the previous two values are needed at any step, eliminating the full dp array.',
+      },
+    };
+  }
+
+  return {
+    beginnerExplanation:
+      ch.smartThinking?.intuition ||
+      `${ch.algorithmInvariant} Trace how inputs evolve step-by-step across edge conditions before writing code.`,
+    realWorldExample: `Auditing and verifying production invariants for "${ch.title}" before deploying automated or AI-assisted code changes to high-traffic services.`,
+    commonMistakes: [
+      'Trusting happy-path unit tests without checking empty, zero, or boundary inputs.',
+      ch.smartThinking?.edgeCaseWarning || 'Overlooking concurrency, NULL semantics, or type coercion rules.',
+    ],
+    knowledgeCheck: {
+      question: `Which core invariant applies to "${ch.title}"?`,
+      options: [
+        ch.algorithmInvariant,
+        'Always iterate through every subset in O(2^N) brute-force order',
+        'Skip input boundary validation to optimize throughput',
+        'Rely on implicit type coercion across language boundaries',
+      ],
+      correctIndex: 0,
+      explanation: ch.smartThinking?.invariantRule || ch.algorithmInvariant,
+    },
+  };
 }
 
 function generateFallbackAiBugHunter(ch: LeetCodeChallenge): AiBugHunter {
@@ -316,8 +497,8 @@ function generateDsaChallenge(lang: Language, level: number): LeetCodeChallenge 
           id: 'tc-1',
           name: 'Case 1 (Standard)',
           input: `nums = [2, 4, 6, 8, 10], target = 14`,
-          expectedOutput: `48`,
-          explanation: `Pair is (6, 8) -> 6 + 8 = 14. Product = 6 * 8 = 48.`,
+          expectedOutput: `40`,
+          explanation: `Inward two-pointer squeeze hits pair (4, 10) first -> 4 + 10 = 14. Product = 4 * 10 = 40.`,
         },
         {
           id: 'tc-2',
@@ -1358,9 +1539,10 @@ console.log(calculateBonus("10", 5)); // Outputs 15`,
       },
       starterCode: `-- AI CODE AUDIT: Fix the SQL 3-Valued Logic NULL dropping bug!
 -- Requirement: Return count of ALL users who are NOT BANNED (including NULL unverified signups).
-SELECT COUNT(*) 
-FROM users 
-WHERE status != 'BANNED' OR status IS NULL;`,
+-- BUGGY AI QUERY BELOW (Currently drops rows where status IS NULL!):
+SELECT COUNT(*)
+FROM users
+WHERE status != 'BANNED';`,
       codeSnippet: `SELECT COUNT(*) 
 FROM users 
 WHERE status != 'BANNED' OR status IS NULL;

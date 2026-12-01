@@ -1,8 +1,11 @@
 import fs from 'fs';
 import path from 'path';
-import { PlayerProgress, Language, LanguageProgress } from '@/types/game';
+import os from 'os';
+import crypto from 'crypto';
+import { PlayerProgress } from '@/types/game';
 
-const DB_FILE = path.join(process.cwd(), 'data', 'invarix_db.json');
+const PRIMARY_DB_FILE = path.join(process.cwd(), 'data', 'invarix_db.json');
+const FALLBACK_DB_FILE = path.join(os.tmpdir(), 'invarix_db.json');
 
 export interface DbUser {
   id: string;
@@ -24,19 +27,18 @@ export interface DbSession {
 export interface DatabaseSchema {
   users: DbUser[];
   sessions: DbSession[];
-  progress: Record<string, PlayerProgress>; // keyed by userId
+  progress: Record<string, PlayerProgress>;
 }
 
-const defaultLangProgress: LanguageProgress = {
-  currentLevel: 1,
-  maxUnlockedLevel: 1,
-  totalXP: 0,
-  coins: 0,
-  streak: 0,
-  bestStreak: 0,
-  hintsUsed: 0,
-  completedLevels: [],
-};
+export interface LeaderboardEntry {
+  userId: string;
+  name: string;
+  avatar: string;
+  totalXP: number;
+  solvedCount: number;
+  streak: number;
+  accuracy: number;
+}
 
 const initialDb: DatabaseSchema = {
   users: [],
@@ -44,15 +46,34 @@ const initialDb: DatabaseSchema = {
   progress: {},
 };
 
+let activeDbPath = PRIMARY_DB_FILE;
+
+function resolveReadableDbPath(): string {
+  if (fs.existsSync(FALLBACK_DB_FILE) && activeDbPath === FALLBACK_DB_FILE) {
+    return FALLBACK_DB_FILE;
+  }
+  if (fs.existsSync(PRIMARY_DB_FILE)) {
+    return PRIMARY_DB_FILE;
+  }
+  if (fs.existsSync(FALLBACK_DB_FILE)) {
+    return FALLBACK_DB_FILE;
+  }
+  return PRIMARY_DB_FILE;
+}
+
 function readDb(): DatabaseSchema {
   try {
-    if (!fs.existsSync(DB_FILE)) {
-      fs.mkdirSync(path.dirname(DB_FILE), { recursive: true });
-      fs.writeFileSync(DB_FILE, JSON.stringify(initialDb, null, 2), 'utf8');
-      return initialDb;
+    const dbPath = resolveReadableDbPath();
+    if (!fs.existsSync(dbPath)) {
+      return { users: [], sessions: [], progress: {} };
     }
-    const raw = fs.readFileSync(DB_FILE, 'utf8');
-    return JSON.parse(raw) as DatabaseSchema;
+    const raw = fs.readFileSync(dbPath, 'utf8');
+    const parsed = JSON.parse(raw) as DatabaseSchema;
+    return {
+      users: Array.isArray(parsed.users) ? parsed.users : [],
+      sessions: Array.isArray(parsed.sessions) ? parsed.sessions : [],
+      progress: parsed.progress || {},
+    };
   } catch (error) {
     console.error('Error reading database:', error);
     return initialDb;
@@ -60,14 +81,26 @@ function readDb(): DatabaseSchema {
 }
 
 function writeDb(data: DatabaseSchema): void {
-  try {
-    fs.mkdirSync(path.dirname(DB_FILE), { recursive: true });
-    // Atomic write via temp file
-    const tempFile = `${DB_FILE}.tmp`;
-    fs.writeFileSync(tempFile, JSON.stringify(data, null, 2), 'utf8');
-    fs.renameSync(tempFile, DB_FILE);
-  } catch (error) {
-    console.error('Error writing database:', error);
+  const tryWrite = (targetFile: string): boolean => {
+    try {
+      fs.mkdirSync(path.dirname(targetFile), { recursive: true });
+      const tempFile = `${targetFile}.${process.pid}.tmp`;
+      fs.writeFileSync(tempFile, JSON.stringify(data, null, 2), 'utf8');
+      fs.renameSync(tempFile, targetFile);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  if (activeDbPath === PRIMARY_DB_FILE && tryWrite(PRIMARY_DB_FILE)) {
+    return;
+  }
+
+  // Fallback to OS temp dir on read-only serverless environments (e.g. Vercel)
+  activeDbPath = FALLBACK_DB_FILE;
+  if (!tryWrite(FALLBACK_DB_FILE)) {
+    console.error('Error writing database to both primary and fallback paths.');
   }
 }
 
@@ -75,17 +108,17 @@ function writeDb(data: DatabaseSchema): void {
 
 export function findUserByGoogleId(googleId: string): DbUser | null {
   const db = readDb();
-  return db.users.find(u => u.googleId === googleId) || null;
+  return db.users.find((u) => u.googleId === googleId) || null;
 }
 
 export function findUserByEmail(email: string): DbUser | null {
   const db = readDb();
-  return db.users.find(u => u.email.toLowerCase() === email.toLowerCase()) || null;
+  return db.users.find((u) => u.email.toLowerCase() === email.toLowerCase()) || null;
 }
 
 export function findUserById(userId: string): DbUser | null {
   const db = readDb();
-  return db.users.find(u => u.id === userId) || null;
+  return db.users.find((u) => u.id === userId) || null;
 }
 
 export function createOrUpdateGoogleUser(profile: {
@@ -95,7 +128,11 @@ export function createOrUpdateGoogleUser(profile: {
   avatar: string;
 }): DbUser {
   const db = readDb();
-  let user = db.users.find(u => u.googleId === profile.googleId || u.email.toLowerCase() === profile.email.toLowerCase());
+  let user = db.users.find(
+    (u) =>
+      u.googleId === profile.googleId ||
+      u.email.toLowerCase() === profile.email.toLowerCase()
+  );
 
   const now = new Date().toISOString();
 
@@ -107,7 +144,7 @@ export function createOrUpdateGoogleUser(profile: {
     user.provider = 'google';
   } else {
     user = {
-      id: `usr_g_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+      id: `usr_g_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`,
       googleId: profile.googleId,
       name: profile.name,
       email: profile.email,
@@ -127,11 +164,10 @@ export function createOrUpdateGoogleUser(profile: {
 
 export function createSession(userId: string): string {
   const db = readDb();
-  const token = `sess_${Date.now()}_${Math.random().toString(36).substring(2, 12)}_${Math.random().toString(36).substring(2, 12)}`;
-  const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(); // 30 days
+  const token = `sess_${crypto.randomBytes(32).toString('hex')}`;
+  const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
 
-  // Remove existing expired sessions
-  db.sessions = db.sessions.filter(s => new Date(s.expiresAt) > new Date());
+  db.sessions = db.sessions.filter((s) => new Date(s.expiresAt) > new Date());
   db.sessions.push({ token, userId, expiresAt });
 
   writeDb(db);
@@ -139,26 +175,27 @@ export function createSession(userId: string): string {
 }
 
 export function getSessionUser(token: string): DbUser | null {
+  if (!token) return null;
   const db = readDb();
-  const session = db.sessions.find(s => s.token === token);
+  const session = db.sessions.find((s) => s.token === token);
   if (!session) return null;
 
   if (new Date(session.expiresAt) < new Date()) {
-    db.sessions = db.sessions.filter(s => s.token !== token);
+    db.sessions = db.sessions.filter((s) => s.token !== token);
     writeDb(db);
     return null;
   }
 
-  return db.users.find(u => u.id === session.userId) || null;
+  return db.users.find((u) => u.id === session.userId) || null;
 }
 
 export function deleteSession(token: string): void {
   const db = readDb();
-  db.sessions = db.sessions.filter(s => s.token !== token);
+  db.sessions = db.sessions.filter((s) => s.token !== token);
   writeDb(db);
 }
 
-// ================= PROGRESS OPERATIONS =================
+// ================= PROGRESS & LEADERBOARD OPERATIONS =================
 
 export function getDbProgress(userId: string): PlayerProgress | null {
   const db = readDb();
@@ -172,4 +209,42 @@ export function saveDbProgress(userId: string, progress: PlayerProgress): void {
     userId,
   };
   writeDb(db);
+}
+
+export function getLeaderboard(limit = 20): LeaderboardEntry[] {
+  const db = readDb();
+  const entries: LeaderboardEntry[] = [];
+
+  for (const user of db.users) {
+    const prog = db.progress[user.id];
+    const totalXP = prog?.totalXP || 0;
+    const solvedFromLangs = prog?.languages
+      ? Object.values(prog.languages).reduce(
+          (sum, l) => sum + (l.completedLevels?.length || 0),
+          0
+        )
+      : 0;
+    const solvedCount = Math.max(
+      solvedFromLangs,
+      prog?.solvedChallengeIds?.length || 0
+    );
+    const totalAttempts = prog?.totalAttempts || solvedCount;
+    const passedAttempts = prog?.passedAttempts || solvedCount;
+    const accuracy =
+      totalAttempts > 0 ? Math.round((passedAttempts / totalAttempts) * 100) : 0;
+
+    entries.push({
+      userId: user.id,
+      name: user.name,
+      avatar: user.avatar,
+      totalXP,
+      solvedCount,
+      streak: prog?.globalStreak || 0,
+      accuracy,
+    });
+  }
+
+  return entries
+    .sort((a, b) => b.totalXP - a.totalXP || b.solvedCount - a.solvedCount)
+    .slice(0, limit);
 }
