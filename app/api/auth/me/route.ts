@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSessionUser, getDbProgress } from '@/lib/db';
-import { checkRateLimit, getClientIp } from '@/lib/security';
+import {
+  checkRateLimit,
+  getClientIp,
+  isAdminEmail,
+  verifySupabaseAccessToken,
+} from '@/lib/security';
 
 export async function GET(req: NextRequest) {
   try {
@@ -14,28 +19,47 @@ export async function GET(req: NextRequest) {
       req.cookies.get('invarix_session')?.value ||
       req.cookies.get('codeverse_session')?.value;
 
-    if (!token) {
-      return NextResponse.json({ authenticated: false, user: null, progress: null });
+    if (token) {
+      const user = getSessionUser(token);
+      if (user) {
+        const progress = getDbProgress(user.id);
+        return NextResponse.json({
+          authenticated: true,
+          isAdmin: isAdminEmail(user.email),
+          user: {
+            id: user.id,
+            name: user.name,
+            email: user.email,
+            avatar: user.avatar,
+            provider: user.provider,
+          },
+          progress,
+        });
+      }
     }
 
-    const user = getSessionUser(token);
-    if (!user) {
-      return NextResponse.json({ authenticated: false, user: null, progress: null });
+    // Check optional Supabase Bearer token so Supabase Google OAuth also gets isAdmin verification
+    const authHeader = req.headers.get('authorization') || '';
+    const bearer = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+    if (bearer) {
+      const supaUser = await verifySupabaseAccessToken(bearer);
+      if (supaUser) {
+        return NextResponse.json({
+          authenticated: true,
+          isAdmin: isAdminEmail(supaUser.email),
+          user: {
+            id: supaUser.id,
+            name: supaUser.name,
+            email: supaUser.email,
+            avatar: supaUser.avatar || 'https://lh3.googleusercontent.com/a/default-user',
+            provider: 'google',
+          },
+          progress: null,
+        });
+      }
     }
 
-    const progress = getDbProgress(user.id);
-
-    return NextResponse.json({
-      authenticated: true,
-      user: {
-        id: user.id,
-        name: user.name,
-        email: user.email,
-        avatar: user.avatar,
-        provider: user.provider,
-      },
-      progress,
-    });
+    return NextResponse.json({ authenticated: false, user: null, progress: null, isAdmin: false });
   } catch (error: unknown) {
     if ((error as { digest?: string })?.digest === 'NEXT_PRERENDER_INTERRUPTED') {
       throw error;

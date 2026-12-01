@@ -1,8 +1,10 @@
 'use client';
 import { useState, useEffect, useRef } from 'react';
-import { LogOut, Cloud, CheckCircle2 } from 'lucide-react';
+import Link from 'next/link';
+import { LogOut, Cloud, CheckCircle2, ShieldCheck } from 'lucide-react';
 import {
   isSupabaseConfigured,
+  getSupabase,
   signInWithGoogleSupabase,
   signOutSupabase,
   getSupabaseUser,
@@ -29,6 +31,7 @@ export default function GoogleLoginButton({
 }: GoogleLoginButtonProps) {
   const [loading, setLoading] = useState(false);
   const [authError, setAuthError] = useState('');
+  const [isAdmin, setIsAdmin] = useState(false);
   const [user, setUser] = useState<{
     name: string;
     email: string;
@@ -50,6 +53,21 @@ export default function GoogleLoginButton({
             provider: 'Saved',
           };
           setUser(profile);
+
+          // Verify admin privilege cleanly with server
+          try {
+            const supabase = getSupabase();
+            const sessionRes = await supabase?.auth.getSession();
+            const token = sessionRes?.data?.session?.access_token;
+            if (token) {
+              const meRes = await fetch('/api/auth/me', {
+                headers: { Authorization: `Bearer ${token}` },
+              });
+              const meData = await meRes.json();
+              if (active && meData.isAdmin) setIsAdmin(true);
+            }
+          } catch {}
+
           const remoteProgress = await loadProgressFromSupabase(supaUser.id);
           if (remoteProgress) {
             saveProgress(normalizeProgress(remoteProgress));
@@ -69,6 +87,7 @@ export default function GoogleLoginButton({
             avatar: data.user.avatar,
             provider: 'Synced',
           });
+          setIsAdmin(Boolean(data.isAdmin));
           if (data.progress) {
             saveProgress(normalizeProgress(data.progress));
           }
@@ -116,6 +135,7 @@ export default function GoogleLoginButton({
             provider: 'Synced',
           };
           setUser(u);
+          setIsAdmin(Boolean(data.isAdmin));
           onSuccess?.(u);
         } else {
           setAuthError(data.error || 'Authentication failed');
@@ -203,6 +223,16 @@ export default function GoogleLoginButton({
             <CheckCircle2 size={9} /> Levels Saved
           </span>
         </div>
+        {isAdmin && (
+          <Link
+            href="/admin"
+            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-purple-600/30 border border-purple-400/50 text-purple-200 hover:bg-purple-600/50 text-[10px] font-bold transition-colors"
+            title="Open Admin Dashboard"
+          >
+            <ShieldCheck size={11} />
+            <span>Admin</span>
+          </Link>
+        )}
         <button
           onClick={handleLogout}
           className="text-gray-400 hover:text-rose-400 p-1 rounded transition-colors"

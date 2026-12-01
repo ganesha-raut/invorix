@@ -1,7 +1,10 @@
 import type { Metadata } from 'next';
 import './globals.css';
+import GuestTracker from '@/components/GuestTracker';
+import AdSenseScript from '@/components/AdSenseScript';
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://invorix.vercel.app';
+const adsenseClientId = process.env.NEXT_PUBLIC_ADSENSE_CLIENT_ID || 'ca-pub-2083887593712915';
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
@@ -77,9 +80,10 @@ export const metadata: Metadata = {
     shortcut: '/favicon.ico',
     apple: '/icon-192.png',
   },
+  other: {
+    'google-adsense-account': adsenseClientId,
+  },
 };
-
-const adsenseClientId = process.env.NEXT_PUBLIC_ADSENSE_CLIENT_ID || 'ca-pub-2083887593712915';
 
 // Google Sitelinks Searchbox & Structured Data Schemas
 const structuredData = {
@@ -163,24 +167,13 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" className="dark" data-scroll-behavior="smooth">
-      <head>
-        <link rel="icon" href="/favicon.ico" sizes="any" />
-        <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
-        <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
-        <link rel="apple-touch-icon" href="/icon-192.png" />
+      <body className="bg-[#050d1a] text-white antialiased min-h-screen">
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
         />
-        {adsenseClientId && (
-          <script
-            async
-            src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${adsenseClientId}`}
-            crossOrigin="anonymous"
-          />
-        )}
-      </head>
-      <body className="bg-[#050d1a] text-white antialiased min-h-screen">
+        <AdSenseScript clientId={adsenseClientId} />
+        <GuestTracker />
         {children}
       </body>
     </html>

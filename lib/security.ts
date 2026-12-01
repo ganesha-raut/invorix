@@ -1,4 +1,5 @@
 import { NextRequest } from 'next/server';
+import { createClient } from '@supabase/supabase-js';
 import { PlayerProgress } from '@/types/game';
 
 interface RateLimitEntry {
@@ -153,4 +154,50 @@ export function sanitizeProgressUpdate(
         : [],
     },
   };
+}
+
+/**
+ * Checks whether an authenticated email belongs to an authorized admin.
+ * Defaults to ganeshraut.contact@gmail.com and supports extra emails via ADMIN_EMAILS.
+ */
+export function isAdminEmail(email: string | undefined | null): boolean {
+  if (!email) return false;
+  const raw = process.env.ADMIN_EMAILS || 'ganeshraut.contact@gmail.com';
+  const allowlist = raw
+    .split(',')
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean);
+  return allowlist.includes(email.trim().toLowerCase());
+}
+
+/**
+ * Verifies a Supabase bearer access token server-side and returns verified user metadata.
+ */
+export async function verifySupabaseAccessToken(
+  token: string
+): Promise<{ id: string; email: string; name: string; avatar?: string } | null> {
+  try {
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
+    const key =
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+      process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
+      '';
+    if (!url || !key || !token) return null;
+
+    const supabase = createClient(url, key, { auth: { persistSession: false } });
+    const { data, error } = await supabase.auth.getUser(token);
+    if (error || !data?.user?.email) return null;
+
+    return {
+      id: data.user.id,
+      email: data.user.email,
+      name:
+        data.user.user_metadata?.full_name ||
+        data.user.user_metadata?.name ||
+        data.user.email.split('@')[0],
+      avatar: data.user.user_metadata?.avatar_url,
+    };
+  } catch {
+    return null;
+  }
 }

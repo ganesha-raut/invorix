@@ -4,10 +4,12 @@ import {
   createSession,
   saveDbProgress,
   getDbProgress,
+  removeGuestRecord,
 } from '@/lib/db';
 import {
   checkRateLimit,
   getClientIp,
+  isAdminEmail,
   isValidEmail,
   sanitizeProgressUpdate,
   sanitizeText,
@@ -78,6 +80,11 @@ export async function POST(req: NextRequest) {
 
     const token = createSession(user.id);
 
+    const guestId = req.cookies.get('invarix_guest_id')?.value;
+    if (guestId) {
+      removeGuestRecord(guestId);
+    }
+
     let dbProg = getDbProgress(user.id);
     if (!dbProg && clientProgress) {
       const check = sanitizeProgressUpdate(clientProgress, null);
@@ -89,6 +96,7 @@ export async function POST(req: NextRequest) {
 
     const response = NextResponse.json({
       success: true,
+      isAdmin: isAdminEmail(user.email),
       user: {
         id: user.id,
         name: user.name,

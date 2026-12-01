@@ -24,10 +24,21 @@ export interface DbSession {
   expiresAt: string;
 }
 
+export interface DbGuest {
+  id: string;
+  firstSeen: string;
+  lastSeen: string;
+  lastPath?: string;
+  lastTrack?: string;
+  lastLang?: string;
+  solvedCount: number;
+}
+
 export interface DatabaseSchema {
   users: DbUser[];
   sessions: DbSession[];
   progress: Record<string, PlayerProgress>;
+  guests?: Record<string, DbGuest>;
 }
 
 export interface LeaderboardEntry {
@@ -44,6 +55,7 @@ const initialDb: DatabaseSchema = {
   users: [],
   sessions: [],
   progress: {},
+  guests: {},
 };
 
 let activeDbPath = PRIMARY_DB_FILE;
@@ -65,7 +77,7 @@ function readDb(): DatabaseSchema {
   try {
     const dbPath = resolveReadableDbPath();
     if (!fs.existsSync(dbPath)) {
-      return { users: [], sessions: [], progress: {} };
+      return { users: [], sessions: [], progress: {}, guests: {} };
     }
     const raw = fs.readFileSync(dbPath, 'utf8');
     const parsed = JSON.parse(raw) as DatabaseSchema;
@@ -73,6 +85,7 @@ function readDb(): DatabaseSchema {
       users: Array.isArray(parsed.users) ? parsed.users : [],
       sessions: Array.isArray(parsed.sessions) ? parsed.sessions : [],
       progress: parsed.progress || {},
+      guests: parsed.guests || {},
     };
   } catch (error) {
     console.error('Error reading database:', error);
@@ -247,4 +260,112 @@ export function getLeaderboard(limit = 20): LeaderboardEntry[] {
   return entries
     .sort((a, b) => b.totalXP - a.totalXP || b.solvedCount - a.solvedCount)
     .slice(0, limit);
+}
+
+// ================= GUEST TRACKING & ADMIN ANALYTICS =================
+
+export function recordGuestVisit(
+  guestId: string,
+  meta: { path?: string; track?: string; lang?: string; solvedCount?: number }
+): void {
+  if (!guestId) return;
+  const db = readDb();
+  const guests = db.guests || {};
+  const now = new Date().toISOString();
+  const prev = guests[guestId];
+
+  guests[guestId] = {
+    id: guestId,
+    firstSeen: prev?.firstSeen || now,
+    lastSeen: now,
+    lastPath: meta.path || prev?.lastPath || '/',
+    lastTrack: meta.track || prev?.lastTrack,
+    lastLang: meta.lang || prev?.lastLang,
+    solvedCount: Math.max(prev?.solvedCount || 0, Number(meta.solvedCount) || 0),
+  };
+
+  // Cap stored guest entries to prevent unbounded disk growth
+  const keys = Object.keys(guests);
+  if (keys.length > 5000) {
+    keys
+      .sort((a, b) => guests[a].lastSeen.localeCompare(guests[b].lastSeen))
+      .slice(0, keys.length - 5000)
+      .forEach((oldKey) => delete guests[oldKey]);
+  }
+
+  db.guests = guests;
+  writeDb(db);
+}
+
+export function removeGuestRecord(guestId: string): void {
+  if (!guestId) return;
+  const db = readDb();
+  if (db.guests && db.guests[guestId]) {
+    delete db.guests[guestId];
+    writeDb(db);
+  }
+}
+
+export function getAdminStats() {
+  const db = readDb();
+  const nowMs = Date.now();
+  const dayAgoMs = nowMs - 24 * 60 * 60 * 1000;
+
+  const googleUsers = db.users
+    .map((u) => {
+      const prog = db.progress[u.id];
+      const solvedFromLangs = prog?.languages
+        ? Object.values(prog.languages).reduce(
+            (sum, l) => sum + (l.completedLevels?.length || 0),
+            0
+          )
+        : 0;
+      const solvedCount = Math.max(solvedFromLangs, prog?.solvedChallengeIds?.length || 0);
+      return {
+        id: u.id,
+        name: u.name,
+        email: u.email,
+        avatar: u.avatar,
+        provider: u.provider,
+        totalXP: prog?.totalXP || 0,
+        solvedCount,
+        streak: prog?.globalStreak || 0,
+        selectedTrack: prog?.selectedTrack || 'dsa',
+        selectedLanguage: prog?.selectedLanguage || 'python',
+        createdAt: u.createdAt,
+        lastLogin: u.lastLogin,
+      };
+    })
+    .sort((a, b) => new Date(b.lastLogin).getTime() - new Date(a.lastLogin).getTime());
+
+  const guestList = Object.values(db.guests || {}).sort(
+    (a, b) => new Date(b.lastSeen).getTime() - new Date(a.lastSeen).getTime()
+  );
+
+  const googleCount = googleUsers.length;
+  const guestCount = guestList.length;
+  const totalUsers = googleCount + guestCount;
+
+  const active24hGoogle = googleUsers.filter(
+    (u) => new Date(u.lastLogin).getTime() >= dayAgoMs
+  ).length;
+  const active24hGuests = guestList.filter(
+    (g) => new Date(g.lastSeen).getTime() >= dayAgoMs
+  ).length;
+
+  const totalSolvedPlatform =
+    googleUsers.reduce((s, u) => s + u.solvedCount, 0) +
+    guestList.reduce((s, g) => s + (g.solvedCount || 0), 0);
+
+  return {
+    summary: {
+      totalUsers,
+      googleUsers: googleCount,
+      guestUsers: guestCount,
+      activeLast24h: active24hGoogle + active24hGuests,
+      totalSolvedPlatform,
+    },
+    users: googleUsers.slice(0, 100),
+    recentGuests: guestList.slice(0, 50),
+  };
 }
